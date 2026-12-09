@@ -1,0 +1,19 @@
+// This address is only used by Next.js on the server.
+export function backendRequest(path: string, headers?: HeadersInit) {
+  const origin = process.env.BACKEND_INTERNAL_ORIGIN ?? 'http://127.0.0.1:3179';
+  return fetch(new URL(path, origin), {
+    headers,
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(5000),
+  });
+}
+
+export async function strongCompressionEnabled() {
+  try {
+    const response = await backendRequest('/api/capabilities');
+    return response.ok && (await response.json()).pdfStrongCompression === true;
+  } catch {
+    return false;
+  }
+}

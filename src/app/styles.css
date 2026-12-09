@@ -1,0 +1,41 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-muted: #a9b6c9;
+  --color-accent: #8ef0ce;
+  --color-line: #34445c;
+  --color-panel: #162234;
+}
+
+body {
+  margin: 0;
+  background: #0e1726;
+  color: #f3f7ff;
+  font-family: system-ui, sans-serif;
+}
+
+.shell { width: min(100% - 2rem, 57rem); margin-inline: auto; }
+.site-header { border-bottom: 1px solid var(--color-line); padding-block: 1.1rem; }
+.site-header nav a { color: var(--color-muted); }
+.site-header nav a:hover { color: var(--color-accent); }
+.brand { font-size: 1.25rem; font-weight: 800; color: var(--color-accent); }
+.headline { font-size: clamp(2.5rem, 7vw, 4.4rem); font-weight: 800; letter-spacing: -0.055em; line-height: 1.08; }
+.intro { margin-top: 1rem; max-width: 40rem; color: var(--color-muted); font-size: 1.125rem; }
+.tool-card { padding: 1.6rem; border: 1px solid var(--color-line); border-radius: 1rem; background: var(--color-panel); }
+.tool-card:hover { border-color: var(--color-accent); }
+.action { display: inline-flex; align-items: center; min-height: 44px; border-radius: 0.6rem; padding: 0.65rem 1rem; font-weight: 700; background: var(--color-accent); color: #103328; cursor: pointer; }
+.secondary { background: var(--color-panel); color: inherit; border: 1px solid var(--color-line); }
+button:disabled { opacity: 0.4; cursor: default; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; }
+
+.conversion-field { display: grid; gap: 0.5rem; font-weight: 600; min-width: 0; }
+.conversion-field :is(input, select) {
+  border: 1px solid var(--color-line);
+  border-radius: 0.5rem;
+  background: #0e1726;
+  color: inherit;
+  padding: 0.55rem 0.7rem;
+  min-height: 44px;
+  width: 100%;
+  font-weight: 400;
+}
