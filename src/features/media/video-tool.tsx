@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ToolWorkspace } from '../../components/tool-workspace';
 import { ensureJobSession, sessionHint } from '../job-runtime/session-client';
-import { MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MIN_TRIM_SECONDS, MP4_SOURCE_FORMATS, mp4SourceFormat, presets, validRange } from './contract';
+import { MAX_MERGE_CLIPS, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MIN_TRIM_SECONDS, MP4_SOURCE_FORMATS, mp4SourceFormat, presets, validRange } from './contract';
 import { videoToolNames } from './tool-names';
 import type { Preset, VideoOptions, VideoStatus } from './contract';
 
@@ -35,9 +35,13 @@ function createToken() {
 }
 
 export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
+  const merging = tool === 'merge';
   const converting = tool === 'convert-mp4';
   const player = useRef<HTMLVideoElement>(null);
   const token = useRef('');
+  const dragged = useRef<number | null>(null);
+  const [clips, setClips] = useState<File[]>([]);
+  const [clipDurations, setClipDurations] = useState(new Map<File, number>());
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState('');
   const [duration, setDuration] = useState(0);
@@ -107,8 +111,50 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
     else setFile(next);
   }
 
+  const totalBytes = clips.reduce((total, clip) => total + clip.size, 0);
+  const totalDuration = clips.reduce((total, clip) => total + (clipDurations.get(clip) ?? 0), 0);
+
+  function chooseClips(selected: File[]) {
+    if (locked || !selected.length) return;
+    const next = [...clips, ...selected];
+    if (next.length > MAX_MERGE_CLIPS || next.some(clip => !clip.size || !/\.mp4$/i.test(clip.name)) ||
+        next.reduce((total, clip) => total + clip.size, 0) > MAX_VIDEO_BYTES) {
+      setError('Chọn tối đa 5 clip MP4 có dữ liệu, tổng cộng không quá 250 MB.');
+      return;
+    }
+    resetJob();
+    setClips(next);
+    if (!file) setFile(next[0]);
+  }
+
+  function moveClip(from: number, to: number) {
+    if (locked || from === to || from < 0 || to < 0 || from >= clips.length || to >= clips.length) return;
+    const ordered = [...clips];
+    const [clip] = ordered.splice(from, 1);
+    ordered.splice(to, 0, clip);
+    resetJob();
+    setClips(ordered);
+  }
+
+  function removeClip(index: number) {
+    const removed = clips[index];
+    const remaining = clips.filter((_, position) => position !== index);
+    resetJob();
+    setClips(remaining);
+    setClipDurations(previous => {
+      const next = new Map(previous);
+      next.delete(removed);
+      return next;
+    });
+    if (file === removed) {
+      setFile(remaining[0] ?? null);
+      setDuration(0);
+    }
+  }
+
   async function submit() {
     if (locked || !file) return;
+    if (merging && (clips.length < 2 || totalDuration > MAX_VIDEO_SECONDS + 0.01)) return;
     const params = new URLSearchParams({ tool });
     if (tool === 'trim') {
       if (!start.trim() || !end.trim() || !validRange(Number(start), Number(end)) ||
@@ -126,14 +172,20 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
     setBusy('Đang tải video lên…');
     try {
       await ensureJobSession();
+      const headers: Record<string, string> = { 'X-Job-Token': token.current };
+      let body: File | FormData = file;
+      if (merging) {
+        const form = new FormData();
+        clips.forEach(clip => form.append('files', clip));
+        body = form;
+      } else {
+        headers['X-File-Name'] = encodeURIComponent(file.name);
+        headers['Content-Type'] = 'application/octet-stream';
+      }
       const response = await fetch(`/api/video?${params}`, {
         method: 'POST',
-        headers: {
-          'X-Job-Token': token.current,
-          'X-File-Name': encodeURIComponent(file.name),
-          'Content-Type': 'application/octet-stream',
-        },
-        body: file,
+        headers,
+        body,
       });
       if ([400, 408, 413, 422].includes(response.status)) token.current = '';
       const { expiresAt } = await requestJson<{ expiresAt: number }>(response);
@@ -165,7 +217,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
       if (!response.ok) await requestJson(response);
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
-      link.download = tool === 'trim' ? 'video-da-cat.mp4' : converting ? 'video-da-chuyen.mp4' : 'video-da-nen.mp4';
+      link.download = tool === 'trim' ? 'video-da-cat.mp4' : converting ? 'video-da-chuyen.mp4' : merging ? 'video-da-ghep.mp4' : 'video-da-nen.mp4';
       link.href = url;
       document.body.append(link);
       link.click();
@@ -188,11 +240,14 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
       dropzone={{
         accept: converting ? MP4_SOURCE_FORMATS.map(format => '.' + format).join(',') : '.mp4,video/mp4',
         disabled: locked,
-        files: file ? [`${file.name} · ${fileSize(file.size)}`] : [],
-        hint: converting ? 'MP4, MOV, AVI, MKV hoặc WebM · tối đa 250 MB, 10 phút, 1080p và 60 FPS.'
+        multiple: merging,
+        replaceLabel: merging ? 'Thêm clip' : undefined,
+        files: merging ? clips.map(clip => clip.name) : file ? [`${file.name} · ${fileSize(file.size)}`] : [],
+        hint: merging ? 'Kéo thả từ 2 đến 5 clip MP4, tổng tối đa 250 MB và 10 phút.' : converting ? 'MP4, MOV, AVI, MKV hoặc WebM · tối đa 250 MB, 10 phút, 1080p và 60 FPS.'
           : 'Kéo thả MP4 H.264, tối đa 250 MB, 10 phút, 1080p và 60 FPS.',
         onFiles: files => {
-          if (files.length === 1) choose(files[0]);
+          if (merging) chooseClips(files);
+          else if (files.length === 1) choose(files[0]);
           else setError('Chọn một video mỗi lượt.');
         },
       }}
@@ -203,13 +258,46 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
             const seconds = event.currentTarget.duration;
             if (!Number.isFinite(seconds)) return;
             setDuration(seconds);
+            if (merging && file) setClipDurations(previous => new Map(previous).set(file, seconds));
             if (seconds > MAX_VIDEO_SECONDS + 0.01) setError('Video dài hơn 10 phút.');
             setEnd((Math.floor(Math.min(seconds, MAX_VIDEO_SECONDS) * 1000) / 1000).toString());
           }}
           onError={() => setError('Trình duyệt không phát được video xem trước. Máy chủ sẽ kiểm tra định dạng khi nhận tệp.')}
         />
       )}
-      settings={converting ? (
+      settings={merging ? (
+        <fieldset disabled={locked} className="grid gap-3">
+          <legend>Thứ tự clip</legend>
+          <ol className="grid gap-2" aria-label="Thứ tự clip">
+            {clips.map((clip, index) => (
+              <li key={index} draggable={!locked}
+                className="grid gap-2 rounded-md border border-line p-2"
+                onDragStart={event => { dragged.current = index; event.dataTransfer.setData('text/plain', String(index)); }}
+                onDragOver={event => event.preventDefault()}
+                onDrop={event => {
+                  event.preventDefault();
+                  if (dragged.current !== null) moveClip(dragged.current, index);
+                  dragged.current = null;
+                }}
+                onDragEnd={() => { dragged.current = null; }}>
+                <button type="button" className="break-all text-left" aria-pressed={file === clip}
+                  onClick={() => { if (file !== clip) { setDuration(0); setFile(clip); } }}>
+                  {clip.name} · {fileSize(clip.size)}
+                </button>
+                <div className="flex flex-wrap gap-3 text-sm">
+                  <button type="button" disabled={index === 0} aria-label={`Đưa ${clip.name} lên`} onClick={() => moveClip(index, index - 1)}>Lên</button>
+                  <button type="button" disabled={index === clips.length - 1} aria-label={`Đưa ${clip.name} xuống`} onClick={() => moveClip(index, index + 1)}>Xuống</button>
+                  <button type="button" aria-label={`Bỏ ${clip.name}`} onClick={() => removeClip(index)}>Bỏ</button>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <p className="text-sm text-muted">{fileSize(totalBytes)} · {clipDurations.size === clips.length
+            ? `${totalDuration.toFixed(1)} giây` : 'Chọn từng clip để xem trước và đọc thời lượng.'}</p>
+          {totalDuration > MAX_VIDEO_SECONDS + 0.01 && <p role="alert">Tổng thời lượng vượt quá 10 phút.</p>}
+          <p className="text-sm text-muted">Đầu ra MP4 ngang 16:9, 1280 × 720, 30 FPS.</p>
+        </fieldset>
+      ) : converting ? (
         <div className="grid gap-2">
           <p className="font-semibold">Dùng cho PowerPoint</p>
           <p className="text-sm text-muted">Đầu ra MP4 dùng H.264 và AAC khi nguồn có tiếng.</p>
@@ -271,7 +359,8 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
       )}
       action={{
         label: videoToolNames[tool],
-        disabled: !file || locked || duration > MAX_VIDEO_SECONDS + 0.01,
+        disabled: !file || locked || duration > MAX_VIDEO_SECONDS + 0.01 ||
+          (merging && (clips.length < 2 || totalDuration > MAX_VIDEO_SECONDS + 0.01)),
         onClick: () => void submit(),
       }}
       progress={busy || (status && status.state !== 'ready') ? {
@@ -288,7 +377,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
         expiresAt: status.expiresAt,
         downloadLabel: 'Tải MP4',
         onDownload: () => void download(),
-        onReset: () => { resetJob(); setFile(null); setDuration(0); setStart('0'); setEnd(''); },
+        onReset: () => { resetJob(); setClips([]); setClipDurations(new Map()); setFile(null); setDuration(0); setStart('0'); setEnd(''); },
         disabled: Boolean(busy),
       } : undefined}
       error={error}

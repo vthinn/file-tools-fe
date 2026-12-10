@@ -11,11 +11,11 @@ export function generateStaticParams() {
 
 export default async function VideoPage({ params }: { params: Promise<{ tool: string }> }) {
   const { tool } = await params;
-  if (tool !== 'trim' && tool !== 'compress' && tool !== 'convert-mp4') notFound();
-  if (tool === 'convert-mp4') {
+  if (tool !== 'trim' && tool !== 'compress' && tool !== 'convert-mp4' && tool !== 'merge') notFound();
+  if (tool === 'convert-mp4' || tool === 'merge') {
     await connection();
     const enabled = await backendRequest('/api/capabilities').then(async response =>
-      response.ok && (await response.json()).videoConvert === true
+      response.ok && (await response.json())[tool === 'merge' ? 'videoMerge' : 'videoConvert'] === true
     ).catch(() => false);
     if (!enabled) notFound();
   }

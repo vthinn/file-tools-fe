@@ -64,7 +64,7 @@ test('header opens three tool groups and Tất cả công cụ returns to the Me
     const video = navigation.getByRole('link', { name: 'Công cụ Video', exact: true });
     await video.click();
     await page.getByRole('heading', { level: 1, name: 'Công cụ Video' }).waitFor();
-    assert.deepEqual((await page.locator('.hub-card h3').allTextContents()).filter(title => title !== 'Chuyển sang MP4'), ['Cắt Video', 'Nén Video']);
+    assert.deepEqual((await page.locator('.hub-card h3').allTextContents()).filter(title => title !== 'Chuyển sang MP4' && title !== 'Ghép Video'), ['Cắt Video', 'Nén Video']);
     assert.equal(await video.getAttribute('aria-current'), 'page');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.getByRole('link', { name: /Cắt Video.*Xem trước/ }).click();
