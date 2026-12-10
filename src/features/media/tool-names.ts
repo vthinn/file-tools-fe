@@ -2,6 +2,8 @@ import type { VideoOptions } from './contract';
 
 export const videoToolNames = {
   'convert-mp4': 'Chuyển sang MP4',
+  rotate: 'Xoay Video',
+  mute: 'Tắt tiếng Video',
   merge: 'Ghép Video',
   trim: 'Cắt Video',
   compress: 'Nén Video',

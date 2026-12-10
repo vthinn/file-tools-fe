@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ToolWorkspace } from '../../components/tool-workspace';
 import { ensureJobSession, sessionHint } from '../job-runtime/session-client';
-import { MAX_MERGE_CLIPS, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MIN_TRIM_SECONDS, MP4_SOURCE_FORMATS, mp4SourceFormat, presets, validRange } from './contract';
+import { MAX_MERGE_CLIPS, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MIN_TRIM_SECONDS, MP4_SOURCE_FORMATS, ROTATION_ANGLES, mp4SourceFormat, presets, validRange } from './contract';
 import { videoToolNames } from './tool-names';
 import type { Preset, VideoOptions, VideoStatus } from './contract';
 
@@ -35,6 +35,14 @@ function createToken() {
 }
 
 export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
+  const rotating = tool === 'rotate';
+  const muting = tool === 'mute';
+  const [degrees, setDegrees] = useState(0);
+  const [aspect, setAspect] = useState(0);
+  const [mutePreview, setMutePreview] = useState(true);
+  const [playing, setPlaying] = useState(false);
+  const quarterTurn = degrees === 90 || degrees === 270;
+  const previewAspect = aspect ? (quarterTurn ? 1 / aspect : aspect) : 16 / 9;
   const merging = tool === 'merge';
   const converting = tool === 'convert-mp4';
   const player = useRef<HTMLVideoElement>(null);
@@ -102,6 +110,10 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
     resetJob();
     setFile(null);
     setDuration(0);
+    setDegrees(0);
+    setAspect(0);
+    setMutePreview(true);
+    setPlaying(false);
     setStart('0');
     setEnd('');
     if (!(converting ? mp4SourceFormat(next.name) : /\.mp4$/i.test(next.name))) {
@@ -156,6 +168,10 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
     if (locked || !file) return;
     if (merging && (clips.length < 2 || totalDuration > MAX_VIDEO_SECONDS + 0.01)) return;
     const params = new URLSearchParams({ tool });
+    if (rotating) {
+      if (!ROTATION_ANGLES.some(angle => angle === degrees)) return;
+      params.set('degrees', String(degrees));
+    }
     if (tool === 'trim') {
       if (!start.trim() || !end.trim() || !validRange(Number(start), Number(end)) ||
           (duration && Number(end) > duration + 0.001)) {
@@ -217,7 +233,10 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
       if (!response.ok) await requestJson(response);
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
-      link.download = tool === 'trim' ? 'video-da-cat.mp4' : converting ? 'video-da-chuyen.mp4' : merging ? 'video-da-ghep.mp4' : 'video-da-nen.mp4';
+      link.download = {
+        trim: 'video-da-cat.mp4', compress: 'video-da-nen.mp4', 'convert-mp4': 'video-da-chuyen.mp4',
+        merge: 'video-da-ghep.mp4', rotate: 'video-da-xoay.mp4', mute: 'video-da-tat-tieng.mp4',
+      }[tool];
       link.href = url;
       document.body.append(link);
       link.click();
@@ -252,20 +271,55 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
         },
       }}
       preview={preview && (
-        <video key={preview} ref={player} src={preview} controls playsInline preload="metadata"
-          aria-label="Xem trước video nguồn" className="workspace-video"
-          onLoadedMetadata={event => {
-            const seconds = event.currentTarget.duration;
-            if (!Number.isFinite(seconds)) return;
-            setDuration(seconds);
-            if (merging && file) setClipDurations(previous => new Map(previous).set(file, seconds));
-            if (seconds > MAX_VIDEO_SECONDS + 0.01) setError('Video dài hơn 10 phút.');
-            setEnd((Math.floor(Math.min(seconds, MAX_VIDEO_SECONDS) * 1000) / 1000).toString());
-          }}
-          onError={() => setError('Trình duyệt không phát được video xem trước. Máy chủ sẽ kiểm tra định dạng khi nhận tệp.')}
-        />
+        <div>
+          <div className={rotating ? 'relative mx-auto overflow-hidden rounded-lg bg-black' : undefined}
+            style={rotating ? { aspectRatio: previewAspect, width: `min(100%, ${50 * previewAspect}vh)` } : undefined}>
+            <video key={preview} ref={player} src={preview} controls={!rotating} muted={muting && mutePreview}
+              playsInline preload="metadata" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+              aria-label="Xem trước video nguồn" className={rotating ? 'absolute left-1/2 top-1/2 max-w-none object-contain' : 'workspace-video'}
+              style={rotating ? {
+                width: quarterTurn ? `${100 / previewAspect}%` : '100%',
+                height: quarterTurn ? `${100 * previewAspect}%` : '100%',
+                transform: `translate(-50%, -50%) rotate(${degrees}deg)`,
+              } : undefined}
+              onLoadedMetadata={event => {
+                const { duration: seconds, videoWidth, videoHeight } = event.currentTarget;
+                if (videoWidth && videoHeight) setAspect(videoWidth / videoHeight);
+                if (!Number.isFinite(seconds)) return;
+                setDuration(seconds);
+                if (merging && file) setClipDurations(previous => new Map(previous).set(file, seconds));
+                if (seconds > MAX_VIDEO_SECONDS + 0.01) setError('Video dài hơn 10 phút.');
+                setEnd((Math.floor(Math.min(seconds, MAX_VIDEO_SECONDS) * 1000) / 1000).toString());
+              }}
+              onError={() => setError('Trình duyệt không phát được video xem trước. Máy chủ sẽ kiểm tra định dạng khi nhận tệp.')}
+            />
+          </div>
+          {rotating && <button type="button" className="action secondary mt-2" onClick={() => {
+            const video = player.current;
+            if (video?.paused) void video.play().catch(() => setError('Không phát được video xem trước.'));
+            else video?.pause();
+          }}>{playing ? 'Tạm dừng' : 'Phát xem trước'}</button>}
+        </div>
       )}
-      settings={merging ? (
+      settings={rotating ? (
+        <fieldset disabled={locked} className="grid gap-3">
+          <legend>Góc xoay</legend>
+          <div className="flex flex-wrap gap-2">
+            {[[270, 'Xoay trái 90°'], [90, 'Xoay phải 90°'], [180, 'Xoay 180°'], [0, 'Đặt lại']].map(([amount, label]) =>
+              <button key={label} type="button" className="action secondary" onClick={() => {
+                resetJob();
+                setDegrees(angle => amount === 0 ? 0 : (angle + Number(amount)) % 360);
+              }}>{label}</button>
+            )}
+          </div>
+          <p role="status">{degrees}°{aspect ? ` · ${previewAspect === 1 ? 'Khung vuông' : previewAspect > 1 ? 'Khung ngang' : 'Khung dọc'}` : ''}</p>
+        </fieldset>
+      ) : muting ? (
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={mutePreview} onChange={event => setMutePreview(event.target.checked)} />
+          Tắt âm thanh khi xem trước
+        </label>
+      ) : merging ? (
         <fieldset disabled={locked} className="grid gap-3">
           <legend>Thứ tự clip</legend>
           <ol className="grid gap-2" aria-label="Thứ tự clip">
@@ -359,7 +413,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
       )}
       action={{
         label: videoToolNames[tool],
-        disabled: !file || locked || duration > MAX_VIDEO_SECONDS + 0.01 ||
+        disabled: !file || locked || (rotating && degrees === 0) || duration > MAX_VIDEO_SECONDS + 0.01 ||
           (merging && (clips.length < 2 || totalDuration > MAX_VIDEO_SECONDS + 0.01)),
         onClick: () => void submit(),
       }}
@@ -373,11 +427,11 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
       } : undefined}
       result={status?.state === 'ready' ? {
         title: labels.ready,
-        summary: result ? `${tool === 'compress' && reduction > 0 ? `Giảm ${reduction}% · ` : ''}${fileSize(result.inputBytes)} → ${fileSize(result.outputBytes)}${tool === 'compress' && result.outputBytes >= result.inputBytes ? ' · Kết quả không nhỏ hơn bản gốc.' : ''}` : undefined,
+        summary: result?.inputHadAudio === false ? 'Video nguồn đã không có âm thanh.' : result ? `${tool === 'compress' && reduction > 0 ? `Giảm ${reduction}% · ` : ''}${fileSize(result.inputBytes)} → ${fileSize(result.outputBytes)}${tool === 'compress' && result.outputBytes >= result.inputBytes ? ' · Kết quả không nhỏ hơn bản gốc.' : ''}` : undefined,
         expiresAt: status.expiresAt,
         downloadLabel: 'Tải MP4',
         onDownload: () => void download(),
-        onReset: () => { resetJob(); setClips([]); setClipDurations(new Map()); setFile(null); setDuration(0); setStart('0'); setEnd(''); },
+        onReset: () => { resetJob(); setClips([]); setClipDurations(new Map()); setFile(null); setDegrees(0); setAspect(0); setMutePreview(true); setPlaying(false); setDuration(0); setStart('0'); setEnd(''); },
         disabled: Boolean(busy),
       } : undefined}
       error={error}
