@@ -4,9 +4,9 @@ import type { PointerEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { ToolWorkspace } from '../../components/tool-workspace';
 import { ensureJobSession, sessionHint } from '../job-runtime/session-client';
-import { BYTES_PER_MB, validTargetBytes, MAX_MERGE_CLIPS, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MIN_TRIM_SECONDS, MP4_SOURCE_FORMATS, ROTATION_ANGLES, VIDEO_FRAMES, reframeGeometry, mp4SourceFormat, presets, validRange } from './contract';
+import { audioOutputs, BYTES_PER_MB, validTargetBytes, MAX_MERGE_CLIPS, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MIN_TRIM_SECONDS, MP4_SOURCE_FORMATS, ROTATION_ANGLES, VIDEO_FRAMES, reframeGeometry, mp4SourceFormat, presets, validRange } from './contract';
 import { videoToolNames } from './tool-names';
-import type { ReframeOptions, VideoAspect, Preset, VideoOptions, VideoStatus } from './contract';
+import type { AudioFormat, ReframeOptions, VideoAspect, Preset, VideoOptions, VideoStatus } from './contract';
 
 const labels = {
   queued: 'Đang chờ xử lý…',
@@ -53,6 +53,8 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
   const geometry = reframing && aspect ? reframeGeometry(aspect, frame) : null;
   const previewAspect = reframing ? dimensions.width / dimensions.height : aspect ? (quarterTurn ? 1 / aspect : aspect) : 16 / 9;
   const merging = tool === 'merge';
+  const extracting = tool === 'extract-audio';
+  const [audioFormat, setAudioFormat] = useState<AudioFormat>('mp3');
   const converting = tool === 'convert-mp4';
   const player = useRef<HTMLVideoElement>(null);
   const token = useRef('');
@@ -238,6 +240,8 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
       params.set('preset', preset);
     }
 
+    if (extracting) params.set('format', audioFormat);
+
     if (!token.current || status) token.current = createToken();
     setStatus(null);
     setError('');
@@ -289,7 +293,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
       if (!response.ok) await requestJson(response);
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
-      link.download = {
+      link.download = tool === 'extract-audio' ? audioOutputs[audioFormat].filename : {
         trim: 'video-da-cat.mp4', compress: 'video-da-nen.mp4', 'convert-mp4': 'video-da-chuyen.mp4',
         merge: 'video-da-ghep.mp4', reframe: 'video-da-doi-khung.mp4', rotate: 'video-da-xoay.mp4', mute: 'video-da-tat-tieng.mp4',
       }[tool];
@@ -299,7 +303,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Không thể tải video.');
+      setError(reason instanceof Error ? reason.message : 'Không thể tải kết quả.');
     } finally { setBusy(''); }
   }
 
@@ -460,6 +464,19 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
           {totalDuration > MAX_VIDEO_SECONDS + 0.01 && <p role="alert">Tổng thời lượng vượt quá 10 phút.</p>}
           <p className="text-sm text-muted">Đầu ra MP4 ngang 16:9, 1280 × 720, 30 FPS.</p>
         </fieldset>
+      ) : extracting ? (
+        <fieldset className="grid gap-2" disabled={locked}>
+          <legend>Định dạng âm thanh</legend>
+          {(['mp3', 'wav'] as const).map(format => (
+            <label key={format} className="video-option">
+              <input type="radio" name="audio-format" value={format} checked={audioFormat === format}
+                onChange={() => { resetJob(); setAudioFormat(format); }} />
+              <span className="font-semibold">{format.toUpperCase()}</span>
+              <span>{format === 'mp3' ? 'Tệp nhỏ để chia sẻ.' : 'PCM 16-bit để chỉnh sửa âm thanh.'}</span>
+            </label>
+          ))}
+          <p className="text-sm text-muted">Trích toàn bộ track AAC mặc định. Nếu nguồn không đánh dấu track mặc định, công cụ dùng track AAC đầu tiên.</p>
+        </fieldset>
       ) : converting ? (
         <div className="grid gap-2">
           <p className="font-semibold">Dùng cho PowerPoint</p>
@@ -561,10 +578,10 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
         cancelDisabled: Boolean(busy),
       } : undefined}
       result={status?.state === 'ready' ? {
-        title: labels.ready,
+        title: extracting ? 'Âm thanh đã sẵn sàng.' : labels.ready,
         summary: result?.inputHadAudio === false ? 'Video nguồn đã không có âm thanh.' : result ? `${tool === 'compress' && reduction > 0 ? `Giảm ${reduction}% · ` : ''}${fileSize(result.inputBytes)} → ${fileSize(result.outputBytes)}${targeting ? ` · Mục tiêu ${fileSize(targetBytes)}` : ''}${tool === 'compress' && result.outputBytes >= result.inputBytes ? ' · Kết quả không nhỏ hơn bản gốc.' : ''}` : undefined,
         expiresAt: status.expiresAt,
-        downloadLabel: 'Tải MP4',
+        downloadLabel: `Tải ${extracting ? audioFormat.toUpperCase() : 'MP4'}`,
         onDownload: () => void download(),
         onReset: () => { resetJob(); setClips([]); setClipDurations(new Map()); setFile(null); setDegrees(0); setSourceSize(null); setMutePreview(true); setPlaying(false); setDuration(0); setStart('0'); setEnd(''); },
         disabled: Boolean(busy),

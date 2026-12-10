@@ -1,6 +1,7 @@
 import type { VideoOptions } from './contract';
 
 export const videoToolNames = {
+  'extract-audio': 'Trích xuất âm thanh',
   'convert-mp4': 'Chuyển sang MP4',
   reframe: 'Đổi khung hình',
   rotate: 'Xoay Video',
