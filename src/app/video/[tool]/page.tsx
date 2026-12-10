@@ -1,3 +1,5 @@
+import { connection } from 'next/server';
+import { backendRequest } from '../../../features/job-runtime/backend';
 import { notFound } from 'next/navigation';
 import { videoTools } from '../../../features/media/contract';
 import { videoToolNames } from '../../../features/media/tool-names';
@@ -9,7 +11,14 @@ export function generateStaticParams() {
 
 export default async function VideoPage({ params }: { params: Promise<{ tool: string }> }) {
   const { tool } = await params;
-  if (tool !== 'trim' && tool !== 'compress') notFound();
+  if (tool !== 'trim' && tool !== 'compress' && tool !== 'convert-mp4') notFound();
+  if (tool === 'convert-mp4') {
+    await connection();
+    const enabled = await backendRequest('/api/capabilities').then(async response =>
+      response.ok && (await response.json()).videoConvert === true
+    ).catch(() => false);
+    if (!enabled) notFound();
+  }
   return (
     <>
       <h1 className="headline">{videoToolNames[tool]}</h1>

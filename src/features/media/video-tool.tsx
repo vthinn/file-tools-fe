@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ToolWorkspace } from '../../components/tool-workspace';
 import { ensureJobSession, sessionHint } from '../job-runtime/session-client';
-import { MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MIN_TRIM_SECONDS, presets, validRange } from './contract';
+import { MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MIN_TRIM_SECONDS, MP4_SOURCE_FORMATS, mp4SourceFormat, presets, validRange } from './contract';
 import { videoToolNames } from './tool-names';
 import type { Preset, VideoOptions, VideoStatus } from './contract';
 
@@ -35,6 +35,7 @@ function createToken() {
 }
 
 export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
+  const converting = tool === 'convert-mp4';
   const player = useRef<HTMLVideoElement>(null);
   const token = useRef('');
   const [file, setFile] = useState<File | null>(null);
@@ -99,8 +100,10 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
     setDuration(0);
     setStart('0');
     setEnd('');
-    if (!/\.mp4$/i.test(next.name)) setError('Hãy chọn một tệp .mp4.');
-    else if (!next.size || next.size > MAX_VIDEO_BYTES) setError('Chọn một tệp MP4 có dữ liệu, tối đa 250 MB.');
+    if (!(converting ? mp4SourceFormat(next.name) : /\.mp4$/i.test(next.name))) {
+      setError(converting ? 'Hãy chọn MP4, MOV, AVI, MKV hoặc WebM.' : 'Hãy chọn một tệp .mp4.');
+    }
+    else if (!next.size || next.size > MAX_VIDEO_BYTES) setError('Chọn một video có dữ liệu, tối đa 250 MB.');
     else setFile(next);
   }
 
@@ -115,7 +118,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
       }
       params.set('start', start);
       params.set('end', end);
-    } else params.set('preset', preset);
+    } else if (tool === 'compress') params.set('preset', preset);
 
     if (!token.current || status) token.current = createToken();
     setStatus(null);
@@ -162,7 +165,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
       if (!response.ok) await requestJson(response);
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
-      link.download = tool === 'trim' ? 'video-da-cat.mp4' : 'video-da-nen.mp4';
+      link.download = tool === 'trim' ? 'video-da-cat.mp4' : converting ? 'video-da-chuyen.mp4' : 'video-da-nen.mp4';
       link.href = url;
       document.body.append(link);
       link.click();
@@ -183,10 +186,11 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
   return (
     <ToolWorkspace
       dropzone={{
-        accept: '.mp4,video/mp4',
+        accept: converting ? MP4_SOURCE_FORMATS.map(format => '.' + format).join(',') : '.mp4,video/mp4',
         disabled: locked,
         files: file ? [`${file.name} · ${fileSize(file.size)}`] : [],
-        hint: 'Kéo thả MP4 H.264, tối đa 250 MB, 10 phút, 1080p và 60 FPS.',
+        hint: converting ? 'MP4, MOV, AVI, MKV hoặc WebM · tối đa 250 MB, 10 phút, 1080p và 60 FPS.'
+          : 'Kéo thả MP4 H.264, tối đa 250 MB, 10 phút, 1080p và 60 FPS.',
         onFiles: files => {
           if (files.length === 1) choose(files[0]);
           else setError('Chọn một video mỗi lượt.');
@@ -205,7 +209,12 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
           onError={() => setError('Trình duyệt không phát được video xem trước. Máy chủ sẽ kiểm tra định dạng khi nhận tệp.')}
         />
       )}
-      settings={tool === 'trim' ? (
+      settings={converting ? (
+        <div className="grid gap-2">
+          <p className="font-semibold">Dùng cho PowerPoint</p>
+          <p className="text-sm text-muted">Đầu ra MP4 dùng H.264 và AAC khi nguồn có tiếng.</p>
+        </div>
+      ) : tool === 'trim' ? (
         <fieldset className="grid gap-4" disabled={locked}>
           {max > 0.1 && (
             <div className="video-timeline">

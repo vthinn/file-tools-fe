@@ -45,7 +45,7 @@ export const toolGroups: readonly ToolGroup[] = [
   },
 ];
 
-export type Capability = 'scanXlsx' | 'editablePptx';
+export type Capability = 'scanXlsx' | 'editablePptx' | 'videoConvert';
 export type ToolCard = {
   href: string;
   title: string;
@@ -81,6 +81,7 @@ export const catalog: readonly ToolCard[] = [
   { href: '/pdf/to-png', title: 'PDF sang PNG', description: 'Xuất trang thành ảnh PNG hoặc ZIP nếu có nhiều trang.', category: 'image', icon: FileImage, keywords: 'hình ảnh' },
   { href: '/pdf/from-jpg', title: 'JPG sang PDF', description: 'Gom ảnh JPG, sắp xếp trang và chọn khổ giấy.', category: 'image', icon: ImagePlus, keywords: 'jpeg hình ảnh chèn ảnh' },
   { href: '/pdf/from-png', title: 'PNG sang PDF', description: 'Gom ảnh PNG và chọn khổ trang cho tài liệu.', category: 'image', icon: FileUp, keywords: 'hình ảnh chèn ảnh' },
+  { href: '/video/convert-mp4', title: videoToolNames['convert-mp4'], description: 'Chuyển MOV, AVI, MKV và WebM sang MP4 dùng cho PowerPoint.', category: 'video', icon: FileVideo, experimental: 'videoConvert' },
   { href: '/video/compress', title: videoToolNames.compress, description: 'Chọn giữ chất lượng hoặc ưu tiên tệp nhỏ hơn.', category: 'video', icon: FileVideo, keywords: 'mp4 giảm dung lượng thu nhỏ ffmpeg' },
 ];
 
