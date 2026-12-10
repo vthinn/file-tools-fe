@@ -6,7 +6,7 @@ export const tools = {
   },
   split: {
     title: 'Tách PDF',
-    description: 'Trích một trang hoặc một khoảng trang thành PDF riêng.',
+    description: 'Trích một trang hoặc nhiều khoảng trang thành PDF riêng.',
     outputName: 'pdf-da-tach.pdf',
   },
 } as const;

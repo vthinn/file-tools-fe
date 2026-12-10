@@ -45,11 +45,11 @@ export function MarkPreview({ doc, index, mark, zoom, onPosition }: {
   return (
     <>
       {rendered?.index !== index && !error && <p role="status" className="text-muted">Đang dựng trang xem trước…</p>}
-      {error && <p role="alert" className="text-red-300">{error}</p>}
-      <div className="overflow-auto rounded-lg bg-slate-950 p-3">
+      {error && <p role="alert" className="text-danger">{error}</p>}
+      <div className="min-w-0 overflow-auto rounded-lg bg-slate-100 p-3">
         <canvas ref={ref} role="img" aria-label="Trang PDF xem trước" hidden={rendered?.index !== index || !!error}
           className={mark ? 'touch-none cursor-move' : ''}
-          style={{ width: Math.min(width, 1600 * (rendered?.ratio ?? 1)), maxWidth: 'none' }}
+          style={{ width: Math.min(width, 1600 * (rendered?.ratio ?? 1)), maxWidth: zoom <= 100 ? '100%' : 'none' }}
           onPointerDown={(event) => {
             if (!mark || !event.isPrimary || event.button !== 0) return;
             active.current = event.pointerId;

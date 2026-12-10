@@ -1,6 +1,6 @@
 import type { NextConfig } from 'next';
 
-const devBackend = process.env.BACKEND_DEV_ORIGIN;
+const devBackend = process.env.BACKEND_API_ORIGIN ?? process.env.BACKEND_DEV_ORIGIN;
 const config: NextConfig = {
   async rewrites() {
     if (!devBackend) return [];

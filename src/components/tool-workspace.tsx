@@ -1,0 +1,175 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { AlertCircle, Check, Clock3, Download, FileUp, RotateCcw, X } from 'lucide-react';
+
+type DropzoneProps = {
+  accept: string;
+  hint: string;
+  inputLabel?: string;
+  files: readonly string[];
+  onFiles: (files: File[]) => void;
+  disabled?: boolean;
+  multiple?: boolean;
+  pasteImages?: boolean;
+  replaceLabel?: string;
+};
+
+export function ToolDropzone({ accept, hint, inputLabel, files, onFiles, disabled, multiple, pasteImages, replaceLabel = 'Đổi tệp' }: DropzoneProps) {
+  const input = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  return (
+    <div className="workspace-dropzone" data-dragging={dragging} aria-label="Khu vực chọn tệp"
+      onDragOver={event => {
+        if (!event.dataTransfer.types.includes('Files')) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = disabled ? 'none' : 'copy';
+        if (!disabled) setDragging(true);
+      }}
+      onDragLeave={event => {
+        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false);
+      }}
+      onDrop={event => {
+        event.preventDefault();
+        setDragging(false);
+        if (!disabled && event.dataTransfer.files.length) onFiles(Array.from(event.dataTransfer.files));
+      }}
+      onPaste={event => {
+        if (!pasteImages || disabled) return;
+        const pasted = Array.from(event.clipboardData.files).filter(file => file.type.startsWith('image/'));
+        if (pasted.length) { event.preventDefault(); onFiles(pasted); }
+      }}>
+      <input ref={input} type="file" accept={accept} multiple={multiple} aria-label={inputLabel} disabled={disabled} hidden
+        onChange={event => {
+          const picked = Array.from(event.currentTarget.files ?? []);
+          event.currentTarget.value = '';
+          if (picked.length) onFiles(picked);
+        }} />
+      <span className="workspace-upload-icon"><FileUp size={24} strokeWidth={1.75} aria-hidden /></span>
+      <button className="action" type="button" disabled={disabled} onClick={() => input.current?.click()}>
+        {files.length ? replaceLabel : 'Chọn tệp'}
+      </button>
+      <p>{hint}</p>
+      {!!files.length && <p className="workspace-file-name">{files.join(', ')}</p>}
+    </div>
+  );
+}
+
+export type WorkspaceProgress = {
+  label: string;
+  working?: boolean;
+  percent?: number;
+  error?: boolean;
+  onCancel?: () => void;
+  cancelDisabled?: boolean;
+};
+
+export type WorkspaceResult = {
+  title: string;
+  summary?: string;
+  expiresAt?: number;
+  downloadLabel: string;
+  onDownload?: () => void;
+  downloadLink?: { href: string; name: string };
+  nextAction?: { label: string; onClick: () => void };
+  onReset: () => void;
+  disabled?: boolean;
+};
+
+function ResultCard({ title, summary, expiresAt, downloadLabel, onDownload, downloadLink, nextAction, onReset, disabled }: WorkspaceResult) {
+  const [remaining, setRemaining] = useState<number>();
+  useEffect(() => {
+    if (expiresAt === undefined) return;
+    function update() { setRemaining(Math.max(0, Math.ceil(((expiresAt ?? 0) - Date.now()) / 1000))); }
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [expiresAt]);
+  const countdown = remaining === undefined ? undefined :
+    [Math.floor(remaining / 60), remaining % 60].map(n => String(n).padStart(2, '0')).join(':');
+
+  return <section className="workspace-result" aria-label="Kết quả xử lý">
+    <div className="workspace-result-info">
+      <span className="workspace-success-icon"><Check size={20} aria-hidden /></span>
+      <div>
+        <h2>{title}</h2>
+        {summary && <p>{summary}</p>}
+        {countdown && <p className="workspace-expiry"><Clock3 size={14} aria-hidden /> Hết hạn tải sau {countdown}</p>}
+      </div>
+    </div>
+    <div className="flex flex-wrap gap-2">
+      {downloadLink && !disabled && remaining !== 0 ? (
+        <a className="action" href={downloadLink.href} download={downloadLink.name}>
+          <Download size={17} aria-hidden /> {downloadLabel}
+        </a>
+      ) : <button type="button" className="action" disabled={disabled || remaining === 0 || !onDownload} onClick={onDownload}>
+        <Download size={17} aria-hidden /> {downloadLabel}
+      </button>}
+      {nextAction && <button type="button" className="action secondary" disabled={disabled} onClick={nextAction.onClick}>
+        {nextAction.label}
+      </button>}
+      <button type="button" className="action secondary" disabled={disabled} onClick={onReset}>
+        <RotateCcw size={16} aria-hidden /> Làm tiếp tệp khác
+      </button>
+    </div>
+  </section>;
+}
+
+type WorkspaceAction = { label: string; onClick: () => void; disabled?: boolean };
+
+type ToolWorkspaceProps = {
+  dropzone: DropzoneProps;
+  preview?: ReactNode;
+  settings?: ReactNode;
+  action: WorkspaceAction | { label: string; disabled?: boolean; submit: true };
+  secondaryAction?: WorkspaceAction;
+  progress?: WorkspaceProgress;
+  result?: WorkspaceResult;
+  error?: string;
+  note?: ReactNode;
+};
+
+export function ToolWorkspace({ dropzone, preview, settings, action, secondaryAction, progress, result, error, note }: ToolWorkspaceProps) {
+  const percent = progress?.percent;
+  const hasPercent = typeof percent === 'number' && Number.isFinite(percent);
+  const value = hasPercent ? Math.min(100, Math.max(0, Math.round(percent))) : undefined;
+  return (
+    <div className="tool-workspace">
+      <ToolDropzone {...dropzone} />
+      {!!dropzone.files.length && (preview || settings) && <div className="workspace-split">
+        {preview && <section className="workspace-pane" aria-label="Xem trước">
+          <h2>Xem trước</h2>
+          {preview}
+        </section>}
+        {settings && <section className="workspace-pane" aria-label="Tùy chọn">
+          <h2>Tùy chọn</h2>
+          {settings}
+        </section>}
+      </div>}
+      {progress && <section className="workspace-progress" aria-label="Trạng thái xử lý">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p role={progress.error ? 'alert' : 'status'} className={progress.error ? 'text-danger' : undefined}>
+            {progress.label}
+          </p>
+          {progress.onCancel && <button className="action secondary" type="button" disabled={progress.cancelDisabled}
+            onClick={progress.onCancel}><X size={16} aria-hidden /> Hủy job</button>}
+        </div>
+        {progress.working && <div className="workspace-progress-bar">
+          <progress aria-label="Tiến trình xử lý" max={100} value={value} />
+          {hasPercent && <span>{value}%</span>}
+        </div>}
+      </section>}
+      {error && <p className="workspace-error" role="alert"><AlertCircle size={17} aria-hidden /> {error}</p>}
+      {result ? <ResultCard {...result} /> : (
+        <div className="workspace-action">
+          <button type={'submit' in action ? 'submit' : 'button'} className="action" disabled={action.disabled}
+            onClick={'onClick' in action ? action.onClick : undefined}>{action.label}</button>
+          {secondaryAction && <button type="button" className="action secondary" disabled={secondaryAction.disabled}
+            onClick={secondaryAction.onClick}>{secondaryAction.label}</button>}
+        </div>
+      )}
+      {note && <p className="workspace-note">{note}</p>}
+    </div>
+  );
+}

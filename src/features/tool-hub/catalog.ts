@@ -1,0 +1,58 @@
+import type { LucideIcon } from 'lucide-react';
+import {
+  Combine, FileImage, FileKey, FileLock2, FileText, FileUp, FileVideo,
+  Hash, ImagePlus, Maximize2, Presentation, ScanLine, Scissors, Sheet, Signature, Stamp,
+} from 'lucide-react';
+
+export const categories = [
+  { id: 'all', label: 'Tất cả' },
+  { id: 'pdf', label: 'PDF' },
+  { id: 'office', label: 'Chuyển đổi Office' },
+  { id: 'image', label: 'Ảnh' },
+  { id: 'ocr', label: 'OCR' },
+  { id: 'video', label: 'Video' },
+] as const;
+
+export type Category = typeof categories[number]['id'];
+export type Capability = 'scanXlsx' | 'editablePptx';
+export type ToolCard = {
+  href: string;
+  title: string;
+  description: string;
+  category: Exclude<Category, 'all'>;
+  tone?: 'pdf' | 'office' | 'excel' | 'image' | 'ocr' | 'video';
+  icon: LucideIcon;
+  keywords?: string;
+  experimental?: Capability;
+};
+
+export const catalog: readonly ToolCard[] = [
+  { href: '/pdf/merge', title: 'Gộp PDF', description: 'Ghép nhiều tệp PDF theo thứ tự bạn chọn.', category: 'pdf', icon: Combine, keywords: 'ghép nối hợp nhất sắp xếp thứ tự' },
+  { href: '/word-to-pdf', title: 'Word sang PDF', description: 'Chuyển tài liệu Word .docx thành PDF.', category: 'office', icon: FileText, keywords: 'chuyển docx office libreoffice' },
+  { href: '/pdf/compress', title: 'Nén PDF', description: 'Giữ nguyên chất lượng hoặc nén mạnh để giảm dung lượng.', category: 'pdf', icon: Maximize2, keywords: 'giảm dung lượng làm nhỏ tệp chất lượng' },
+  { href: '/pdf/split', title: 'Tách PDF', description: 'Trích trang lẻ hoặc nhiều khoảng sang một PDF mới.', category: 'pdf', icon: Scissors, keywords: 'cắt trang trích riêng' },
+  { href: '/pdf-to-xlsx', title: 'PDF sang Excel', description: 'Trích bảng có đường kẻ và giữ mã có số 0 ở đầu.', category: 'office', tone: 'excel', icon: Sheet, keywords: 'giữ số 0 số không số 0 đầu bảng xlsx' },
+  { href: '/video/trim', title: 'Cắt video MP4', description: 'Xem trước và chọn chính xác đoạn video cần giữ.', category: 'video', icon: Scissors, keywords: 'trim mốc đầu mốc cuối timeline' },
+  { href: '/ocr', title: 'OCR tiếng Việt', description: 'Nhận dạng ảnh và PDF scan. Tải TXT hoặc PDF tìm kiếm.', category: 'ocr', icon: ScanLine, keywords: 'nhận diện văn bản tìm kiếm chữ scan tesseract việt anh' },
+  { href: '/pdf-to-docx', title: 'PDF sang Word', description: 'Tái dựng chữ, ảnh và bảng có đường kẻ trong Word.', category: 'office', icon: FileText, keywords: 'docx sửa chỉnh sửa văn bản' },
+  { href: '/pdf/protect', title: 'Đặt mật khẩu PDF', description: 'Bảo vệ tệp PDF bằng mật khẩu mở tệp.', category: 'pdf', icon: FileLock2, keywords: 'mã hoá mã hóa AES bảo mật protect' },
+  { href: '/pdf/sign', title: 'Chèn hình chữ ký', description: 'Vẽ tay hoặc đặt ảnh chữ ký lên trang PDF.', category: 'pdf', icon: Signature, keywords: 'ký tên chữ ký vẽ ảnh' },
+  { href: '/pdf/watermark', title: 'Đóng watermark PDF', description: 'Chèn chữ hoặc ảnh với độ mờ và góc xoay tùy chọn.', category: 'pdf', icon: Stamp, keywords: 'dấu chìm đóng dấu bản quyền' },
+  { href: '/pdf/page-numbers', title: 'Đánh số trang PDF', description: 'Chọn phạm vi, định dạng và tùy chọn bỏ bìa.', category: 'pdf', icon: Hash, keywords: 'số thứ tự phân trang' },
+  { href: '/pdf/unlock', title: 'Gỡ mật khẩu PDF', description: 'Mở khóa PDF bằng mật khẩu hiện tại.', category: 'pdf', icon: FileKey, keywords: 'bảo mật mật khẩu mở khóa unlock' },
+  { href: '/pdf-to-pptx', title: 'PDF sang PowerPoint', description: 'Giữ hình thức PDF bằng một ảnh trên mỗi slide.', category: 'office', icon: Presentation, keywords: 'pptx trình chiếu giữ bố cục slide' },
+  { href: '/pdf-to-pptx?mode=editable', title: 'PDF sang slide chỉnh sửa', description: 'Tạo hộp chữ, ảnh riêng và bảng có thể sửa ô.', category: 'office', icon: Presentation, keywords: 'pptx powerpoint đối tượng sửa bảng', experimental: 'editablePptx' },
+  { href: '/pdf-scan-to-xlsx', title: 'PDF scan sang Excel', description: 'OCR bảng có lưới và đánh dấu các ô cần rà soát.', category: 'ocr', icon: Sheet, keywords: 'giữ số 0 bảng scan xlsx trích xuất excel', experimental: 'scanXlsx' },
+  { href: '/pptx-to-pdf', title: 'PowerPoint sang PDF', description: 'Xuất các slide hiển thị theo đúng thứ tự.', category: 'office', icon: Presentation, keywords: 'pptx slide trình chiếu' },
+  { href: '/excel-to-pdf', title: 'Excel sang PDF', description: 'Chọn sheet và xuất theo vùng in hoặc vừa chiều ngang.', category: 'office', tone: 'excel', icon: Sheet, keywords: 'xlsx bảng tính in' },
+  { href: '/pdf/to-jpg', title: 'PDF sang JPG', description: 'Xuất trang thành ảnh JPG hoặc ZIP nếu có nhiều trang.', category: 'image', icon: FileImage, keywords: 'jpeg hình ảnh' },
+  { href: '/pdf/to-png', title: 'PDF sang PNG', description: 'Xuất trang thành ảnh PNG hoặc ZIP nếu có nhiều trang.', category: 'image', icon: FileImage, keywords: 'hình ảnh' },
+  { href: '/pdf/from-jpg', title: 'JPG sang PDF', description: 'Gom ảnh JPG, sắp xếp trang và chọn khổ giấy.', category: 'image', icon: ImagePlus, keywords: 'jpeg hình ảnh chèn ảnh' },
+  { href: '/pdf/from-png', title: 'PNG sang PDF', description: 'Gom ảnh PNG và chọn khổ trang cho tài liệu.', category: 'image', icon: FileUp, keywords: 'hình ảnh chèn ảnh' },
+  { href: '/video/compress', title: 'Nén video MP4', description: 'Chọn giữ chất lượng hoặc ưu tiên tệp nhỏ hơn.', category: 'video', icon: FileVideo, keywords: 'giảm dung lượng thu nhỏ ffmpeg' },
+];
+
+export function searchKey(value: string) {
+  return value.toLocaleLowerCase('vi').normalize('NFD').replace(/\p{M}+/gu, '')
+    .replaceAll('đ', 'd').trim().replace(/\s+/g, ' ');
+}

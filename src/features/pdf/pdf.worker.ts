@@ -1,6 +1,6 @@
 import { EncryptedPDFError, PDFDocument } from 'pdf-lib';
 import type { Request, Response } from './protocol';
-import { MAX_PAGES, pageIndices, validateFiles } from './rules';
+import { MAX_PAGES, splitPageIndices, validateFiles } from './rules';
 
 const worker = self as unknown as {
   onmessage: (event: MessageEvent<Request>) => Promise<void>;
@@ -39,7 +39,7 @@ worker.onmessage = async ({ data }) => {
       if (total > MAX_PAGES) throw new Error('Tổng số trang được phép là 100.');
       pages.push(count);
       if (data.kind === 'export' && output) {
-        const indices = data.tool === 'split' ? pageIndices(data.range, count) : pdf.getPageIndices();
+        const indices = data.tool === 'split' ? splitPageIndices(data.range, count) : pdf.getPageIndices();
         const copied = await output.copyPages(pdf, indices);
         for (const page of copied) output.addPage(page);
       }

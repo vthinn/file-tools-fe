@@ -1,12 +1,16 @@
 'use client';
 
+import { ArrowDown, ArrowUp, GripVertical, Trash2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ToolWorkspace } from '../../components/tool-workspace';
+import { preparePdfTransfer } from './transfer';
 import { useEffect, useRef, useState } from 'react';
 import type { Request, Response } from './protocol';
-import { MAX_FILES, pageIndices, validateFiles } from './rules';
+import { MAX_FILES, splitPageIndices, validateFiles } from './rules';
 import { tools } from './tools';
 import type { Tool } from './tools';
 
-type Entry = { file: File; pages: number };
+type Entry = { id: number; file: File; pages: number };
 type Result = Extract<Response, { kind: 'exported' }>;
 
 function runInWorker(request: Request): Promise<Response> {
@@ -45,7 +49,11 @@ export default function PdfTool({ tool }: { tool: Tool }) {
   const [range, setRange] = useState('1');
   const [busy, setBusy] = useState('');
   const active = useRef(false);
-  const input = useRef<HTMLInputElement>(null);
+  const router = useRouter();
+  const nextId = useRef(0);
+  const dragged = useRef<number | null>(null);
+  const [dragOver, setDragOver] = useState<number>();
+  const [announcement, setAnnouncement] = useState('');
   const [error, setError] = useState('');
   const [result, setResult] = useState<Result | null>(null);
   const [download, setDownload] = useState('');
@@ -87,7 +95,7 @@ export default function PdfTool({ tool }: { tool: Tool }) {
       const existingPages = previous.reduce((total, entry) => total + entry.pages, 0);
       const response = await runInWorker({ kind: 'inspect', files, existingPages });
       if (response.kind === 'inspected') {
-        setEntries([...previous, ...files.map((file, index) => ({ file, pages: response.pages[index] }))]);
+        setEntries([...previous, ...files.map((file, index) => ({ id: nextId.current++, file, pages: response.pages[index] }))]);
         if (tool === 'split') setRange('1');
       }
     });
@@ -99,112 +107,105 @@ export default function PdfTool({ tool }: { tool: Tool }) {
     setError('');
   }
 
-  function move(index: number, direction: number) {
+  function move(from: number, to: number) {
+    if (active.current || from === to || from < 0 || to < 0 || to >= entries.length) return;
     const next = [...entries];
-    const target = index + direction;
-    [next[index], next[target]] = [next[target], next[index]];
+    const [entry] = next.splice(from, 1);
+    next.splice(to, 0, entry);
     update(next);
+    setAnnouncement(`${entry.file.name} ở vị trí ${to + 1} trên ${next.length}.`);
   }
 
-  const ready = entries.length >= (tool === 'merge' ? 2 : 1);
+  const merge = tool === 'merge';
+  const ready = entries.length >= (merge ? 2 : 1);
+  const total = entries.reduce((sum, entry) => sum + entry.pages, 0);
+
+  async function exportPdf() {
+    if (!ready) return;
+    await perform('Đang tạo PDF…', async () => {
+      if (!merge) splitPageIndices(range, total);
+      const response = await runInWorker({
+        kind: 'export', tool, range, files: entries.map(({ file }) => file),
+      });
+      if (response.kind === 'exported') setResult(response);
+    });
+  }
 
   return (
-    <form
-      className="mt-8 rounded-2xl border border-line bg-panel p-4 sm:p-7"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!ready) return;
-        void perform('Đang tạo PDF…', async () => {
-          if (tool === 'split') pageIndices(range, entries[0].pages);
-          const response = await runInWorker({
-            kind: 'export',
-            tool,
-            range,
-            files: entries.map(({ file }) => file),
-          });
-          if (response.kind === 'exported') setResult(response);
-        });
+    <ToolWorkspace
+      dropzone={{
+        accept: '.pdf,application/pdf', disabled: !!busy, multiple: merge,
+        replaceLabel: merge ? 'Thêm PDF' : 'Đổi PDF',
+        files: entries.map(({ file }) => file.name),
+        hint: `${merge ? `Kéo thả từ 2 đến ${MAX_FILES} tệp PDF.` : 'Kéo thả một tệp PDF.'} Tổng tối đa 30 MB và 100 trang.`,
+        onFiles: files => void select(files),
       }}
-    >
-      <div
-        className="rounded-xl border border-dashed border-line p-6 text-center sm:p-10"
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={(event) => {
-          event.preventDefault();
-          void select(Array.from(event.dataTransfer.files));
-        }}
-      >
-        <input
-          hidden
-          ref={input}
-          type="file"
-          accept=".pdf,application/pdf"
-          multiple={tool === 'merge'}
-          onChange={(event) => {
-            const files = Array.from(event.currentTarget.files ?? []);
-            event.currentTarget.value = '';
-            void select(files);
-          }}
-        />
-        <button className="action" type="button" disabled={!!busy} onClick={() => input.current?.click()}>
-          {entries.length === 0 ? 'Chọn PDF' : tool === 'merge' ? 'Thêm PDF' : 'Đổi PDF'}
-        </button>
-        <p className="mt-3 text-muted">Hoặc kéo và thả PDF vào đây.</p>
-        <p className="mt-2 text-sm text-muted">
-          {tool === 'merge' ? `Từ 2 đến ${MAX_FILES} tệp` : 'Một tệp'} · Tổng tối đa 30 MB và 100 trang
-        </p>
-      </div>
-
-      {entries.length > 0 && (
-        <ol className="mt-5 grid gap-2" aria-label="Thứ tự tệp PDF">
-          {entries.map(({ file, pages }, index) => (
-            <li key={index} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line p-3">
-              <div className="min-w-0 break-all">
+      preview={<>
+        <ol className="grid gap-2" aria-label="Thứ tự tệp PDF">
+          {entries.map(({ id, file, pages }, index) => (
+            <li key={id} draggable={merge && !busy} data-drop-target={dragOver === id}
+              className="pdf-file-row flex flex-wrap items-center gap-2 rounded-lg border border-line p-3"
+              onDragStart={event => {
+                if (!merge || busy) return;
+                dragged.current = id;
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', String(id));
+              }}
+              onDragOver={event => {
+                if (dragged.current === null || dragged.current === id) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'move';
+                setDragOver(id);
+              }}
+              onDragEnd={() => { dragged.current = null; setDragOver(undefined); }}
+              onDrop={event => {
+                event.preventDefault();
+                if (dragged.current !== null) move(entries.findIndex(entry => entry.id === dragged.current), index);
+                dragged.current = null;
+                setDragOver(undefined);
+              }}>
+              {merge && <GripVertical size={18} className="shrink-0 text-muted" aria-hidden />}
+              <div className="min-w-0 flex-1 break-all">
                 <span className="font-semibold">{file.name}</span>
                 <p className="text-sm text-muted">{pages} trang · {Math.ceil(file.size / 1000)} KB</p>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {tool === 'merge' && (
-                  <>
-                    <button className="action secondary" type="button" disabled={!!busy || index === 0} onClick={() => move(index, -1)} aria-label={`Đưa ${file.name} lên`}>Lên</button>
-                    <button className="action secondary" type="button" disabled={!!busy || index === entries.length - 1} onClick={() => move(index, 1)} aria-label={`Đưa ${file.name} xuống`}>Xuống</button>
-                  </>
-                )}
-                <button className="action secondary" type="button" disabled={!!busy} onClick={() => update(entries.filter((_, position) => position !== index))} aria-label={`Bỏ ${file.name}`}>Bỏ</button>
-              </div>
+              {merge && <>
+                <button className="icon-button" type="button" disabled={!!busy || index === 0}
+                  onClick={() => move(index, index - 1)} aria-label={`Đưa ${file.name} lên`}><ArrowUp size={17} aria-hidden /></button>
+                <button className="icon-button" type="button" disabled={!!busy || index === entries.length - 1}
+                  onClick={() => move(index, index + 1)} aria-label={`Đưa ${file.name} xuống`}><ArrowDown size={17} aria-hidden /></button>
+              </>}
+              <button className="icon-button" type="button" disabled={!!busy}
+                onClick={() => update(entries.filter(entry => entry.id !== id))} aria-label={`Bỏ ${file.name}`}><Trash2 size={16} aria-hidden /></button>
             </li>
           ))}
         </ol>
-      )}
-
-      {tool === 'split' && entries.length > 0 && (
-        <div className="mt-5">
-          <label className="block font-semibold" htmlFor="range">Trang cần tách</label>
-          <input
-            className="mt-2 w-full rounded-lg border border-line bg-[#0e1726] px-3 py-2 sm:w-56"
-            id="range"
-            value={range}
-            disabled={!!busy}
-            aria-describedby="range-help"
-            onChange={(event) => {
-              setRange(event.target.value);
-              setResult(null);
-              setError('');
-            }}
-          />
-          <p className="mt-2 text-sm text-muted" id="range-help">
-            Nhập một trang hoặc một khoảng liên tục trong {entries[0].pages} trang, ví dụ 3 hoặc 2-5.
-          </p>
-        </div>
-      )}
-
-      <div className="mt-6 flex flex-wrap items-center gap-3">
-        <button className="action" disabled={!ready || !!busy}>{tools[tool].title}</button>
-        {result && download && <a className="action secondary" href={download} download={tools[tool].outputName}>Tải PDF · {result.pages} trang</a>}
-        <span role="status">{busy || (result ? 'PDF đã sẵn sàng.' : '')}</span>
-      </div>
-      {error && <p role="alert" className="mt-4 rounded-lg border border-red-400/50 bg-red-950/40 p-3 text-red-200">{error}</p>}
-      <p className="mt-5 text-sm text-muted">Xử lý trên thiết bị. Tệp không được tải lên máy chủ.</p>
-    </form>
+        <span className="sr-only" role="status">{announcement}</span>
+      </>}
+      settings={merge ? <p className="text-sm text-muted">{total} trang. Kéo tệp để đổi thứ tự hoặc dùng nút lên và xuống.</p> :
+        <label className="conversion-field">Trang cần tách
+          <input value={range} disabled={!!busy} aria-describedby="split-help" onChange={event => {
+            setRange(event.target.value); setResult(null); setError('');
+          }} />
+          <span id="split-help" className="text-sm font-normal text-muted">
+            Ví dụ 1-3, 5, 8-10. Kết quả giữ thứ tự đã nhập và chỉ lấy một lần mỗi trang.
+          </span>
+        </label>}
+      action={{ label: tools[tool].title, disabled: !ready || !!busy, onClick: () => void exportPdf() }}
+      progress={busy ? { label: busy, working: true } : undefined}
+      result={result && download ? {
+        title: 'PDF đã sẵn sàng.',
+        summary: `${result.pages} trang`,
+        downloadLabel: 'Tải PDF',
+        downloadLink: { href: download, name: tools[tool].outputName },
+        onReset: () => { update([]); setRange('1'); },
+        nextAction: merge ? { label: 'Tiếp tục đánh số trang', onClick: () => {
+          router.push(preparePdfTransfer('page-numbers', new File([result.bytes], tools.merge.outputName,
+            { type: 'application/pdf' })));
+        } } : undefined,
+      } : undefined}
+      error={error}
+      note="Xử lý PDF trên thiết bị."
+    />
   );
 }

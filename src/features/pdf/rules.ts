@@ -29,3 +29,11 @@ export function pageIndices(range: string, count: number) {
   }
   return Array.from({ length: end - start + 1 }, (_, index) => start - 1 + index);
 }
+
+export function splitPageIndices(range: string, count: number) {
+  const segments = range.split(',');
+  if (segments.length > MAX_PAGES || segments.some(segment => !/^\s*\d+(?:\s*-\s*\d+)?\s*$/.test(segment))) {
+    throw new Error('Nhập trang hoặc khoảng, cách nhau bằng dấu phẩy, ví dụ 1-3, 5, 8-10.');
+  }
+  return [...new Set(segments.flatMap(segment => pageIndices(segment, count)))];
+}

@@ -1,0 +1,116 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { PdfOfficeWorkspace } from '../pdf-office/workspace';
+import { ensureJobSession } from '../job-runtime/session-client';
+import { isPptxLayout, MAX_PPTX_SOURCE_BYTES, PPTX_LAYOUTS } from './contract';
+import type { PptxLayout, PptxStatus } from './contract';
+
+async function readJson<T>(response: Response): Promise<T> {
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error ?? 'Không thể chuyển PDF sang PowerPoint.');
+  return data;
+}
+
+const labels = {
+  queued: 'Đang chờ xử lý…', running: 'Đang tạo slide…', ready: 'Đã tạo PowerPoint.',
+  failed: 'Không thể chuyển đổi.', expired: 'Tệp đã hết hạn.',
+};
+
+export default function PptxTool({ editableEnabled, initialMode = 'image' }: { editableEnabled: boolean; initialMode?: 'image' | 'editable' }) {
+  const [mode, setMode] = useState<'image' | 'editable'>(editableEnabled ? initialMode : 'image');
+  const [file, setFile] = useState<File>();
+  const [layout, setLayout] = useState<PptxLayout>('wide');
+  const [status, setStatus] = useState<PptxStatus>();
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const token = useRef('');
+  const pending = status?.state === 'queued' || status?.state === 'running';
+  const expiresAt = status?.expiresAt;
+  const ready = status?.state === 'ready';
+
+  useEffect(() => {
+    if (!expiresAt || (!pending && !ready)) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const expiry = setTimeout(() => setStatus({ state: 'expired', expiresAt }), Math.max(0, expiresAt - Date.now()));
+    async function poll() {
+      try {
+        const next = await readJson<PptxStatus>(await fetch('/api/pdf-to-pptx?mode=' + mode, {
+          headers: { 'X-Job-Token': token.current }, signal: controller.signal, cache: 'no-store',
+        }));
+        if (controller.signal.aborted) return;
+        setStatus(current => current?.state === 'expired' ? current : next);
+        setError('');
+        if (next.state !== 'queued' && next.state !== 'running') return;
+      } catch {
+        if (controller.signal.aborted) return;
+        setError('Chưa kiểm tra được trạng thái. Đang thử lại…');
+      }
+      timer = setTimeout(poll, 1100);
+    }
+    if (pending) void poll();
+    return () => { controller.abort(); clearTimeout(timer); clearTimeout(expiry); };
+  }, [pending, ready, expiresAt, mode]);
+
+  async function submit() {
+    if (!file || pending || busy) return;
+    setBusy('Đang gửi PDF…'); setError(''); setStatus(undefined);
+    token.current = Array.from(crypto.getRandomValues(new Uint8Array(32)), value => value.toString(16).padStart(2, '0')).join('');
+    try {
+      await ensureJobSession();
+      const { expiresAt } = await readJson<{ expiresAt: number }>(await fetch('/api/pdf-to-pptx?' + new URLSearchParams({ layout, mode }), {
+        method: 'POST', body: file, headers: { 'X-Job-Token': token.current },
+      }));
+      setStatus({ state: 'queued', expiresAt });
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể gửi PDF.'); }
+    finally { setBusy(''); }
+  }
+
+  async function download() {
+    setBusy('Đang chuẩn bị tệp…'); setError('');
+    try {
+      const response = await fetch('/api/pdf-to-pptx/result?mode=' + mode, { headers: { 'X-Job-Token': token.current } });
+      if (!response.ok) await readJson(response);
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'pdf-sang-powerpoint.pptx';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể tải PPTX.'); }
+    finally { setBusy(''); }
+  }
+
+  return <PdfOfficeWorkspace
+    file={file} maxBytes={MAX_PPTX_SOURCE_BYTES}
+    onFile={(next, message) => {
+      setFile(next); setStatus(undefined); setError(message ?? '');
+    }}
+    status={status} labels={labels} busy={busy} error={error}
+    settings={<div className="grid gap-4">
+      {editableEnabled && <label className="conversion-field">Chế độ chuyển đổi
+        <select value={mode} disabled={!!busy || pending} onChange={event => {
+          setMode(event.target.value === 'editable' ? 'editable' : 'image');
+          setStatus(undefined);
+          setError('');
+        }}>
+          <option value="image">Giữ bố cục bằng ảnh</option>
+          <option value="editable">Chỉnh sửa đối tượng (thử nghiệm)</option>
+        </select>
+      </label>}
+      <label className="conversion-field">Khổ slide
+        <select value={layout} disabled={!!busy || pending} onChange={event => {
+          if (isPptxLayout(event.target.value)) { setLayout(event.target.value); setStatus(undefined); }
+        }}>
+          {Object.entries(PPTX_LAYOUTS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        </select>
+      </label>
+    </div>}
+    action="Tạo PowerPoint" submit={submit} downloadLabel="Tải PPTX" download={download}
+    summary={ready ? `${status.slides} slide` : undefined}
+    note={mode === 'editable'
+      ? 'PDF được gửi lên máy chủ. Tối đa 30 MB và 15 trang có lớp chữ. Font, hình vẽ và các lớp chồng nhau có thể thay đổi.'
+      : 'PDF được gửi lên máy chủ. Tối đa 30 MB và 30 trang. Mỗi trang là một ảnh trên slide.'}
+  />;
+}

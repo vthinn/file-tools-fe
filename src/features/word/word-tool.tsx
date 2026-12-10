@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { ToolWorkspace } from '../../components/tool-workspace';
 import { ensureJobSession, sessionHint } from '../job-runtime/session-client';
 import { MAX_DOCX_BYTES } from './contract';
 import { officeTools } from './contract';
@@ -41,11 +42,11 @@ async function listSheets(file: File) {
 
 export default function WordTool({ format = 'docx' }: { format?: OfficeFormat }) {
   const endpoint = format === 'docx' ? '/api/word' : '/api/office';
-  const title = format === 'docx' ? 'Word' : format === 'xlsx' ? 'Excel' : 'PowerPoint';
-  const input = useRef<HTMLInputElement>(null);
+  const excel = format === 'xlsx';
+  const [mounted, setMounted] = useState(false);
   const token = useRef('');
   const fileVersion = useRef(0);
-  const [sheetList, setSheetList] = useState<Awaited<ReturnType<typeof listSheets>>>([]);
+  const [sheetList, setSheetList] = useState<Awaited<ReturnType<typeof listSheets>> | null>([]);
   const [sheets, setSheets] = useState<number[]>([]);
   const [fitWidth, setFitWidth] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -54,6 +55,9 @@ export default function WordTool({ format = 'docx' }: { format?: OfficeFormat })
   const [error, setError] = useState('');
   const pending = status?.state === 'queued' || status?.state === 'running';
   const locked = pending || Boolean(busy);
+  const ready = status?.state === 'ready';
+
+  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
     if (!pending) return;
@@ -91,8 +95,8 @@ export default function WordTool({ format = 'docx' }: { format?: OfficeFormat })
     return () => window.clearTimeout(timer);
   }, [status]);
 
-  function select(next: File | undefined) {
-    if (!next || locked) return;
+  function select(next?: File) {
+    if (locked) return;
     const version = ++fileVersion.current;
     setSheetList([]);
     setSheets([]);
@@ -101,16 +105,18 @@ export default function WordTool({ format = 'docx' }: { format?: OfficeFormat })
     setStatus(null);
     setError('');
     token.current = '';
+    if (!next) return;
     if (!next.name.toLowerCase().endsWith('.' + format)) setError(`Hãy chọn tệp có phần mở rộng .${format}.`);
     else if (!next.size) setError('Tệp tài liệu rỗng.');
     else if (next.size > MAX_DOCX_BYTES) setError('Tệp vượt giới hạn 20 MB.');
     else {
       setFile(next);
-      if (format === 'xlsx') {
+      if (excel) {
+        setSheetList(null);
         void listSheets(next).then((list) => {
           if (fileVersion.current === version) setSheetList(list);
         }).catch(() => {
-          if (fileVersion.current === version) setError('Chưa đọc được danh sách sheet. Bạn có thể thử xuất theo thiết lập của tệp.');
+          if (fileVersion.current === version) setSheetList([]);
         });
       }
     }
@@ -123,8 +129,8 @@ export default function WordTool({ format = 'docx' }: { format?: OfficeFormat })
   }
 
   async function submit() {
-    if (!file || locked) return;
-    if (!token.current || status?.state === 'expired' || status?.state === 'failed' || status?.state === 'ready') {
+    if (!file || locked || ready) return;
+    if (!token.current || status?.state === 'expired' || status?.state === 'failed') {
       token.current = createToken();
     }
     setError('');
@@ -159,6 +165,10 @@ export default function WordTool({ format = 'docx' }: { format?: OfficeFormat })
     setError('');
     try {
       const response = await fetch(endpoint + '/result', { headers: { 'X-Job-Token': token.current } });
+      if (response.status === 410 && status) {
+        setStatus({ state: 'expired', expiresAt: status.expiresAt });
+        return;
+      }
       if (!response.ok) await readJson(response);
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
@@ -175,63 +185,68 @@ export default function WordTool({ format = 'docx' }: { format?: OfficeFormat })
     }
   }
 
+  const progressLabel = busy || (status && !ready ? labels[status.state] : '');
+
   return (
-    <form className="mt-8 rounded-2xl border border-line bg-panel p-4 sm:p-7"
-      onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-      <div className="rounded-xl border border-dashed border-line p-6 text-center sm:p-10"
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={(event) => {
-          event.preventDefault();
-          if (locked) return;
-          if (event.dataTransfer.files.length > 1) setError('Chọn một tài liệu mỗi lượt.');
-          else select(event.dataTransfer.files[0]);
-        }}>
-        <input type="file" hidden ref={input} accept={'.' + format} onChange={(event) => {
-          select(event.currentTarget.files?.[0]);
-          event.currentTarget.value = '';
-        }} />
-        <button className="action" type="button" disabled={locked} onClick={() => input.current?.click()}>
-          {file ? 'Đổi tài liệu' : `Chọn tài liệu ${title}`}
-        </button>
-        <p className="mt-3 break-all text-muted">{file ? file.name : `Hoặc kéo và thả một tệp .${format}, tối đa 20 MB.`}</p>
-      </div>
-      {format === 'xlsx' && file && (
-        <fieldset disabled={locked} className="mt-5 space-y-3">
-          <legend className="font-semibold">Thiết lập in</legend>
-          {sheetList.length > 0 && (
-            <div className="flex flex-wrap gap-3">
-              {sheetList.map(({ index, name }) => (
-                <label className="rounded border border-line px-3 py-2" key={index}>
-                  <input type="checkbox" className="mr-2" checked={sheets.includes(index)}
-                    onChange={(event) => {
-                      const checked = event.target.checked;
-                      setSheets((previous) => checked ? [...previous, index] : previous.filter((sheet) => sheet !== index));
-                      clearResult();
-                    }} />
-                  {name}
-                </label>
-              ))}
-            </div>
-          )}
-          <p className="text-sm text-muted">Khi chưa đánh dấu sheet, xuất theo thiết lập in của workbook.</p>
-          <label className="block">
-            <input type="checkbox" className="mr-2" checked={fitWidth}
-              onChange={(event) => { setFitWidth(event.target.checked); clearResult(); }} />
-            Vừa chiều ngang trang giấy
-          </label>
-        </fieldset>
-      )}
-      <p className="mt-5 text-sm text-muted">Tài liệu được tải lên máy chủ để chuyển đổi. Kết quả có thể tải trong vòng một giờ kể từ khi gửi tệp.</p>
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <button className="action" disabled={!file || locked || status?.state === 'ready'}>Chuyển sang PDF</button>
-        {status?.state === 'ready' && (
-          <button type="button" className="action secondary" disabled={locked} onClick={() => void download()}>Tải PDF</button>
-        )}
-        <span role="status">{busy || (status ? labels[status.state] : '')}</span>
-      </div>
-      {status?.state === 'ready' && <p className="mt-3 text-sm text-muted">Hết hạn lúc {new Date(status.expiresAt).toLocaleString('vi-VN')}.</p>}
-      {error && <p className="mt-4 rounded-lg border border-red-400/50 bg-red-950/40 p-3 text-red-200" role="alert">{error}</p>}
-      <p className="mt-2 text-sm text-muted">{sessionHint}</p>
+    <form method="post" onSubmit={event => { event.preventDefault(); void submit(); }}>
+      <ToolWorkspace
+        dropzone={{
+          accept: '.' + format,
+          inputLabel: 'Tệp tài liệu',
+          hint: `Kéo thả một tệp .${format}, tối đa 20 MB.`,
+          files: file ? [file.name] : [],
+          replaceLabel: 'Đổi tài liệu',
+          disabled: !mounted || locked,
+          onFiles: files => {
+            if (files.length > 1) setError('Chọn một tài liệu mỗi lượt.');
+            else select(files[0]);
+          },
+        }}
+        preview={excel ? (
+          <fieldset disabled={locked} className="grid gap-3">
+            <legend className="mb-2 text-sm font-semibold">Sheet hiển thị trong tệp</legend>
+            {sheetList === null ? <p role="status" className="text-sm text-muted">Đang đọc danh sách sheet…</p>
+              : sheetList.length > 0 ? (
+                <div className="grid gap-2">
+                  {sheetList.map(({ index, name }) => (
+                    <label className="flex min-h-11 items-center gap-3 rounded-lg border border-line px-3 py-2" key={index}>
+                      <input type="checkbox" checked={sheets.includes(index)} onChange={event => {
+                        const checked = event.target.checked;
+                        setSheets(previous => checked ? [...previous, index] : previous.filter(sheet => sheet !== index));
+                        clearResult();
+                      }} />
+                      <span className="min-w-0 break-words">{name}</span>
+                    </label>
+                  ))}
+                </div>
+              ) : <p className="text-sm text-muted">Chưa đọc được danh sách sheet. Có thể thử xuất theo thiết lập của tệp.</p>}
+            <p className="text-sm text-muted">Để trống nếu muốn dùng danh sách sheet theo thiết lập in của tệp.</p>
+          </fieldset>
+        ) : undefined}
+        settings={excel ? (
+          <fieldset disabled={locked} className="grid gap-2">
+            <label className="flex min-h-11 items-center gap-3">
+              <input type="checkbox" checked={fitWidth} onChange={event => { setFitWidth(event.target.checked); clearResult(); }} />
+              Vừa chiều ngang trang giấy
+            </label>
+            <p className="text-sm text-muted">
+              {fitWidth ? 'Giữ vùng in, co các cột vừa bề ngang và ngắt trang theo chiều dọc.'
+                : 'Dùng vùng in và tỷ lệ in có sẵn trong tệp Excel.'}
+            </p>
+          </fieldset>
+        ) : undefined}
+        action={{ label: 'Chuyển sang PDF', submit: true, disabled: !mounted || !file || locked || ready }}
+        progress={progressLabel ? {
+          label: progressLabel, working: !!busy || pending,
+          error: !busy && (status?.state === 'failed' || status?.state === 'expired'),
+        } : undefined}
+        result={ready ? {
+          title: labels.ready, expiresAt: status.expiresAt, downloadLabel: 'Tải PDF',
+          onDownload: () => void download(), onReset: () => select(), disabled: locked,
+        } : undefined}
+        error={error}
+        note={<>Tài liệu được tải lên máy chủ để chuyển đổi bằng LibreOffice. Kết quả có thể tải trong một giờ kể từ khi gửi tệp.<br />{sessionHint}</>}
+      />
     </form>
   );
 }

@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { ToolWorkspace } from '../../components/tool-workspace';
 import { ensureJobSession, sessionHint } from '../job-runtime/session-client';
-import { MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, presets, validRange, videoTools } from './contract';
+import { MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MIN_TRIM_SECONDS, presets, validRange, videoTools } from './contract';
 import type { Preset, VideoOptions, VideoStatus } from './contract';
 
 const labels = {
@@ -33,7 +34,6 @@ function createToken() {
 }
 
 export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
-  const picker = useRef<HTMLInputElement>(null);
   const player = useRef<HTMLVideoElement>(null);
   const token = useRef('');
   const [file, setFile] = useState<File | null>(null);
@@ -65,7 +65,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
           headers: { 'X-Job-Token': token.current }, signal: controller.signal, cache: 'no-store',
         }));
         if (controller.signal.aborted) return;
-        setStatus(result);
+        setStatus(current => current?.state === 'cancelled' ? current : result);
         setError('');
         if (result.state !== 'queued' && result.state !== 'running') return;
       } catch {
@@ -172,31 +172,29 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
     } finally { setBusy(''); }
   }
 
+  const max = Math.min(duration, MAX_VIDEO_SECONDS);
+  const startPercent = max ? Math.max(0, Math.min(100, Number(start) / max * 100)) : 0;
+  const endPercent = max ? Math.max(0, Math.min(100, Number(end) / max * 100)) : 0;
+  const result = status?.state === 'ready' ? status.result : undefined;
+  const reduction = result && result.inputBytes > 0
+    ? Math.round((1 - result.outputBytes / result.inputBytes) * 100) : 0;
+
   return (
-    <form className="mt-8 rounded-2xl border border-line bg-panel p-4 sm:p-7" noValidate
-      onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-      <div className="rounded-xl border border-dashed border-line p-5 text-center"
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={(event) => {
-          event.preventDefault();
-          if (locked) return;
-          if (event.dataTransfer.files.length === 1) choose(event.dataTransfer.files[0]);
+    <ToolWorkspace
+      dropzone={{
+        accept: '.mp4,video/mp4',
+        disabled: locked,
+        files: file ? [`${file.name} · ${fileSize(file.size)}`] : [],
+        hint: 'Kéo thả MP4 H.264, tối đa 250 MB, 10 phút, 1080p và 60 FPS.',
+        onFiles: files => {
+          if (files.length === 1) choose(files[0]);
           else setError('Chọn một video mỗi lượt.');
-        }}>
-        <input type="file" hidden accept=".mp4,video/mp4" ref={picker} onChange={(event) => {
-          choose(event.currentTarget.files?.[0]);
-          event.currentTarget.value = '';
-        }} />
-        <button type="button" className="action" disabled={locked} onClick={() => picker.current?.click()}>
-          {file ? 'Đổi video' : 'Chọn video MP4'}
-        </button>
-        <p className="mt-3 break-all text-muted">{file ? `${file.name} · ${fileSize(file.size)}` :
-          'Hoặc kéo thả MP4 H.264, âm thanh AAC nếu có. Tối đa 250 MB, 10 phút, 1080p và 60 FPS.'}</p>
-      </div>
-      {preview && (
+        },
+      }}
+      preview={preview && (
         <video key={preview} ref={player} src={preview} controls playsInline preload="metadata"
-          aria-label="Xem trước video nguồn" className="mt-5 max-h-[50vh] w-full rounded-xl bg-black"
-          onLoadedMetadata={(event) => {
+          aria-label="Xem trước video nguồn" className="workspace-video"
+          onLoadedMetadata={event => {
             const seconds = event.currentTarget.duration;
             if (!Number.isFinite(seconds)) return;
             setDuration(seconds);
@@ -206,62 +204,85 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
           onError={() => setError('Trình duyệt không phát được video xem trước. Máy chủ sẽ kiểm tra định dạng khi nhận tệp.')}
         />
       )}
-      {tool === 'trim' && file && (
-        <fieldset className="mt-5 grid gap-4 sm:grid-cols-2" disabled={locked}>
+      settings={tool === 'trim' ? (
+        <fieldset className="grid gap-4" disabled={locked}>
+          {max > 0.1 && (
+            <div className="video-timeline">
+              <div className="video-timeline-track" aria-hidden>
+                <span style={{ left: `${startPercent}%`, right: `${100 - Math.max(startPercent, endPercent)}%` }} />
+              </div>
+              <div className="video-timeline-sliders">
+                <label>Chọn điểm đầu
+                  <input type="range" min={0} max={max} step={0.1} value={Math.min(max, Math.max(0, Number(start)))}
+                    onChange={event => {
+                      resetJob();
+                      setStart(String(Math.max(0, Math.min(Number(event.target.value), Number(end) - MIN_TRIM_SECONDS))));
+                    }} />
+                </label>
+                <label>Chọn điểm cuối
+                  <input type="range" min={0} max={max} step={0.1} value={Math.min(max, Math.max(0, Number(end)))}
+                    onChange={event => {
+                      resetJob();
+                      setEnd(String(Math.min(max, Math.max(Number(start) + MIN_TRIM_SECONDS, Number(event.target.value)))));
+                    }} />
+                </label>
+              </div>
+            </div>
+          )}
           {[
-            { label: 'Mốc đầu (giây)', value: start, change: setStart },
-            { label: 'Mốc cuối (giây)', value: end, change: setEnd },
-          ].map(({ label, value, change }) => (
+            { label: 'Mốc đầu (giây)', button: 'Đặt mốc đầu tại vị trí phát', value: start, change: setStart },
+            { label: 'Mốc cuối (giây)', button: 'Đặt mốc cuối tại vị trí phát', value: end, change: setEnd },
+          ].map(({ label, button, value, change }) => (
             <div key={label}>
-              <label className="block font-semibold">
-                {label}
-                <input className="mt-2 w-full rounded-lg border border-line bg-[#0e1726] px-3 py-2"
-                  type="number" min="0" max={duration || MAX_VIDEO_SECONDS} step="0.001" value={value}
-                  onChange={(event) => { resetJob(); change(event.target.value); }} />
+              <label className="conversion-field">{label}
+                <input type="number" min="0" max={duration || MAX_VIDEO_SECONDS} step="0.001"
+                  value={value} onChange={event => { resetJob(); change(event.target.value); }} />
               </label>
               <button type="button" className="action secondary mt-2" disabled={!duration || locked} onClick={() => {
                 if (!player.current) return;
                 resetJob();
                 change((Math.floor(player.current.currentTime * 1000) / 1000).toString());
-              }}>Dùng vị trí đang phát</button>
+              }}>{button}</button>
             </div>
           ))}
         </fieldset>
-      )}
-      {tool === 'compress' && (
-        <fieldset className="mt-5" disabled={locked}>
-          <legend className="font-semibold">Mức nén</legend>
-          <div className="mt-2 grid gap-3 sm:grid-cols-2">
-            {(Object.keys(presets) as Preset[]).map((id) => (
-              <label key={id} className="rounded-lg border border-line p-3 has-checked:border-accent">
-                <input className="mr-2 accent-emerald-300" type="radio" name="preset" value={id}
-                  checked={preset === id} onChange={() => { resetJob(); setPreset(id); }} />
-                <span className="font-semibold">{presets[id].title}</span>
-                <span className="mt-1 block text-sm text-muted">{presets[id].description}</span>
-              </label>
-            ))}
-          </div>
+      ) : (
+        <fieldset disabled={locked} className="grid gap-2">
+          <legend className="mb-2 text-sm font-medium">Mức nén</legend>
+          {(Object.keys(presets) as Preset[]).map(id => (
+            <label key={id} className="video-option">
+              <input type="radio" name="preset" value={id}
+                checked={preset === id} onChange={() => { resetJob(); setPreset(id); }} />
+              <span className="font-semibold">{presets[id].title}</span>
+              <span>{presets[id].description}</span>
+            </label>
+          ))}
         </fieldset>
       )}
-      <div className="mt-6 flex flex-wrap items-center gap-3">
-        <button className="action" disabled={!file || locked || status?.state === 'ready' ||
-          duration > MAX_VIDEO_SECONDS + 0.01}>{videoTools[tool].title}</button>
-        {pending && <button type="button" className="action secondary" disabled={!!busy} onClick={() => void cancel()}>Hủy</button>}
-        {status?.state === 'ready' &&
-          <button type="button" className="action secondary" disabled={!!busy} onClick={() => void download()}>Tải MP4</button>}
-        <span role="status">{busy || (status ? (status.error ?? labels[status.state]) : '')}</span>
-      </div>
-      {status?.state === 'running' && Boolean(status.progress) &&
-        <progress className="mt-4 w-full" aria-label="Tiến trình xuất video" value={status.progress} max={100} />}
-      {status?.result && (
-        <p className="mt-4 text-muted">
-          Tệp gốc {fileSize(status.result.inputBytes)} · Kết quả {fileSize(status.result.outputBytes)}
-          {tool === 'compress' && status.result.outputBytes >= status.result.inputBytes && ' · Kết quả không nhỏ hơn bản gốc.'}
-        </p>
-      )}
-      {error && <p role="alert" className="mt-4 rounded-lg border border-red-400/50 bg-red-950/40 p-3 text-red-200">{error}</p>}
-      <p className="mt-5 text-sm text-muted">Video được tải lên để FFmpeg xử lý. Kết quả có thể tải trong một giờ.</p>
-      <p className="mt-2 text-sm text-muted">{sessionHint}</p>
-    </form>
+      action={{
+        label: videoTools[tool].title,
+        disabled: !file || locked || duration > MAX_VIDEO_SECONDS + 0.01,
+        onClick: () => void submit(),
+      }}
+      progress={busy || (status && status.state !== 'ready') ? {
+        label: busy || status?.error || (status ? labels[status.state] : ''),
+        working: pending || Boolean(busy),
+        percent: status?.state === 'running' ? status.progress : undefined,
+        error: !busy && status?.state === 'failed',
+        onCancel: pending ? () => void cancel() : undefined,
+        cancelDisabled: Boolean(busy),
+      } : undefined}
+      result={status?.state === 'ready' ? {
+        title: labels.ready,
+        summary: result ? `${tool === 'compress' && reduction > 0 ? `Giảm ${reduction}% · ` : ''}${fileSize(result.inputBytes)} → ${fileSize(result.outputBytes)}${tool === 'compress' && result.outputBytes >= result.inputBytes ? ' · Kết quả không nhỏ hơn bản gốc.' : ''}` : undefined,
+        expiresAt: status.expiresAt,
+        downloadLabel: 'Tải MP4',
+        onDownload: () => void download(),
+        onReset: () => { resetJob(); setFile(null); setDuration(0); setStart('0'); setEnd(''); },
+        disabled: Boolean(busy),
+      } : undefined}
+      error={error}
+      note={<>Video được tải lên để xử lý. {sessionHint}</>}
+    />
   );
 }

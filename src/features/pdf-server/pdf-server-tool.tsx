@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { ToolWorkspace } from '../../components/tool-workspace';
 import { ensureJobSession, sessionHint } from '../job-runtime/session-client';
+import { takePdfTransfer } from '../pdf/transfer';
 import { MAX_PDF_BYTES, serverPdfTools, validPassword } from './contract';
 import type { PdfCompressionPreset, PdfOperation, PdfStatus } from './contract';
 
@@ -24,13 +26,16 @@ function formatSize(bytes: number) {
 }
 
 export default function PdfServerTool({ operation, strongEnabled }: { operation: PdfOperation; strongEnabled: boolean }) {
+  const [mounted, setMounted] = useState(false);
   const [preset, setPreset] = useState<PdfCompressionPreset>('quality');
   const [file, setFile] = useState<File>();
+  const [transferred, setTransferred] = useState(false);
   const [status, setStatus] = useState<PdfStatus>();
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const token = useRef('');
-  const picker = useRef<HTMLInputElement>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [suggestLongerPassword, setSuggestLongerPassword] = useState(false);
   const password = useRef<HTMLInputElement>(null);
   const confirmation = useRef<HTMLInputElement>(null);
   const pending = status?.state === 'queued' || status?.state === 'running';
@@ -67,21 +72,40 @@ export default function PdfServerTool({ operation, strongEnabled }: { operation:
     return () => window.clearTimeout(timer);
   }, [status]);
 
-  function select(next?: File) {
-    if (!next || locked) return;
+  function select(next?: File, fromPreviousTool = false) {
+    if (locked) return;
     token.current = '';
+    setTransferred(false);
     setFile(undefined);
     setStatus(undefined);
     setError('');
-    if (password.current) password.current.value = '';
-    if (confirmation.current) confirmation.current.value = '';
+    clearPasswordFields();
+    if (!next) return;
     if (!/\.pdf$/i.test(next.name) || !next.size || next.size > MAX_PDF_BYTES) {
       setError('Chọn một PDF có dữ liệu, tối đa 30 MB.');
-    } else setFile(next);
+    } else {
+      setFile(next);
+      setTransferred(fromPreviousTool);
+    }
+  }
+
+  useEffect(() => setMounted(true), []);
+
+  useEffect(() => {
+    if (operation !== 'compress') return;
+    const next = takePdfTransfer('compress');
+    if (next) select(next, true);
+  }, [operation]);
+
+  function clearPasswordFields() {
+    if (password.current) password.current.value = '';
+    if (confirmation.current) confirmation.current.value = '';
+    setShowPassword(false);
+    setSuggestLongerPassword(false);
   }
 
   async function submit() {
-    if (!file || locked) return;
+    if (!file || locked || status?.state === 'ready') return;
     let body: BodyInit = file;
     if (operation !== 'compress') {
       const value = password.current?.value;
@@ -115,8 +139,7 @@ export default function PdfServerTool({ operation, strongEnabled }: { operation:
       });
       if ([400, 408, 413, 422].includes(response.status)) token.current = '';
       const { expiresAt } = await readJson<{ expiresAt: number }>(response);
-      if (password.current) password.current.value = '';
-      if (confirmation.current) confirmation.current.value = '';
+      clearPasswordFields();
       setStatus({ state: 'queued', expiresAt });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Không thể tải PDF lên.');
@@ -130,6 +153,10 @@ export default function PdfServerTool({ operation, strongEnabled }: { operation:
     setError('');
     try {
       const response = await fetch('/api/pdf/result', { headers: { 'X-Job-Token': token.current } });
+      if (response.status === 410 && status) {
+        setStatus({ state: 'expired', expiresAt: status.expiresAt });
+        return;
+      }
       if (!response.ok) await readJson(response);
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
@@ -146,69 +173,86 @@ export default function PdfServerTool({ operation, strongEnabled }: { operation:
     }
   }
 
+  const compression = operation === 'compress';
+  const protecting = operation === 'protect';
+  const ready = status?.state === 'ready';
+  const sizes = compression && status?.result;
+  const summary = sizes
+    ? `Trước ${formatSize(sizes.inputBytes)} · Sau ${formatSize(sizes.outputBytes)}` +
+      (sizes.outputBytes === sizes.inputBytes ? ' · Đã giữ bản gốc vì dung lượng tối ưu không nhỏ hơn.' : '')
+    : undefined;
+  const progressLabel = busy || (status && !ready ? status.error ?? labels[status.state] : '');
+
   return (
-    <form method="post" className="mt-8 rounded-2xl border border-line bg-panel p-4 sm:p-7"
-      onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-      <div className="rounded-xl border border-dashed border-line p-6 text-center"
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={(event) => {
-          event.preventDefault();
-          if (locked) return;
-          if (event.dataTransfer.files.length > 1) setError('Chọn một PDF mỗi lượt.');
-          else select(event.dataTransfer.files[0]);
-        }}>
-        <input hidden type="file" accept=".pdf,application/pdf" ref={picker} onChange={(event) => {
-          select(event.currentTarget.files?.[0]);
-          event.currentTarget.value = '';
-        }} />
-        <button className="action" type="button" disabled={locked} onClick={() => picker.current?.click()}>
-          {file ? 'Đổi PDF' : 'Chọn PDF'}
-        </button>
-        <p className="mt-3 break-all text-muted">{file ? `${file.name} · ${formatSize(file.size)}` : 'Kéo và thả một tệp PDF, tối đa 30 MB.'}</p>
-      </div>
-      {operation === 'compress' && strongEnabled && (
-        <fieldset disabled={locked} className="mt-5">
-          <label className="conversion-field">Mức nén
-            <select value={preset} onChange={(event) => {
-              setPreset(event.target.value === 'strong' ? 'strong' : 'quality');
-              setStatus(undefined);
-              setError('');
-              token.current = '';
-            }}>
-              <option value="quality">Giữ chất lượng</option>
-              <option value="strong">Nén mạnh</option>
-            </select>
-          </label>
-          <p className="mt-2 text-sm text-muted">
-            {preset === 'strong' ? 'Ảnh và chữ trong bản scan có thể kém sắc nét hơn.' : 'Giữ nguyên độ nét của chữ và ảnh.'}
-          </p>
-        </fieldset>
-      )}
-      {operation !== 'compress' && (
-        <fieldset disabled={locked} className="mt-5 grid gap-4 sm:grid-cols-2">
-          <label className="conversion-field">Mật khẩu mở tệp
-            <input type="password" autoComplete={operation === 'protect' ? 'new-password' : 'off'} ref={password} />
-          </label>
-          {operation === 'protect' && <label className="conversion-field">Xác nhận mật khẩu
-            <input type="password" autoComplete="new-password" ref={confirmation} />
-          </label>}
-        </fieldset>
-      )}
-      <div className="mt-6 flex flex-wrap items-center gap-3">
-        <button className="action" disabled={!file || locked || status?.state === 'ready'}>{action}</button>
-        {status?.state === 'ready' && <button type="button" className="action secondary" disabled={locked}
-          onClick={() => void download()}>Tải PDF</button>}
-        <span role="status">{busy || (status ? status.error ?? labels[status.state] : '')}</span>
-      </div>
-      {operation === 'compress' && status?.result && (
-        <p className="mt-4 text-muted">
-          Trước {formatSize(status.result.inputBytes)} · Sau {formatSize(status.result.outputBytes)}
-          {status.result.outputBytes === status.result.inputBytes && ' · Đã giữ bản gốc vì dung lượng tối ưu không nhỏ hơn.'}
-        </p>
-      )}
-      {error && <p role="alert" className="mt-4 rounded-lg border border-red-400/50 bg-red-950/40 p-3 text-red-200">{error}</p>}
-      <p className="mt-5 text-sm text-muted">PDF được tải lên máy chủ để xử lý. Kết quả có thể tải trong một giờ.</p>
-      <p className="mt-2 text-sm text-muted">{sessionHint}</p>
+    <form method="post" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+      <ToolWorkspace
+        dropzone={{
+          accept: '.pdf,application/pdf',
+          inputLabel: 'Tệp PDF',
+          hint: 'Kéo thả một tệp PDF, tối đa 30 MB.',
+          files: file ? [`${file.name} · ${formatSize(file.size)}`] : [],
+          replaceLabel: 'Đổi PDF',
+          disabled: !mounted || locked,
+          onFiles: (files) => {
+            if (files.length > 1) setError('Chọn một PDF mỗi lượt.');
+            else select(files[0]);
+          },
+        }}
+        settings={compression ? (
+          <fieldset disabled={locked} className="grid gap-2">
+            {transferred && <p className="text-sm text-muted">PDF đã đánh số được chuyển tiếp trong tab này. Bấm Nén PDF để gửi tệp lên máy chủ.</p>}
+            {strongEnabled ? (
+              <label className="conversion-field max-w-sm">Mức nén
+                <select value={preset} onChange={(event) => {
+                  setPreset(event.target.value === 'strong' ? 'strong' : 'quality');
+                  setStatus(undefined);
+                  setError('');
+                  token.current = '';
+                }}>
+                  <option value="quality">Giữ chất lượng</option>
+                  <option value="strong">Nén mạnh</option>
+                </select>
+              </label>
+            ) : <p className="text-sm font-semibold">Mức nén giữ chất lượng</p>}
+            <p className="text-sm text-muted">
+              {preset === 'strong' ? 'Ảnh và chữ trong bản scan có thể kém sắc nét hơn.' : 'Giữ nguyên độ nét của chữ và ảnh.'}
+            </p>
+          </fieldset>
+        ) : (
+          <fieldset disabled={locked} className="grid gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="conversion-field">Mật khẩu mở tệp
+                <input type={showPassword && !locked ? 'text' : 'password'}
+                  autoComplete={protecting ? 'new-password' : 'off'} ref={password} onChange={(event) => {
+                    if (!protecting) return;
+                    const value = event.currentTarget.value;
+                    setSuggestLongerPassword(!!value && (value.length < 12 || new Set(value).size < 4));
+                  }} />
+              </label>
+              {protecting && <label className="conversion-field">Xác nhận mật khẩu
+                <input type={showPassword && !locked ? 'text' : 'password'} autoComplete="new-password" ref={confirmation} />
+              </label>}
+            </div>
+            <button type="button" className="action secondary justify-self-start" onClick={() => setShowPassword(!showPassword)}>
+              {showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+            </button>
+            {suggestLongerPassword && <p className="text-sm text-muted">
+              Nên dùng ít nhất 12 ký tự và tránh lặp cùng một nhóm ký tự.
+            </p>}
+          </fieldset>
+        )}
+        action={{ label: action, submit: true, disabled: !mounted || !file || locked || ready }}
+        progress={progressLabel ? {
+          label: progressLabel, working: !!busy || pending,
+          error: !busy && (status?.state === 'failed' || status?.state === 'expired'),
+        } : undefined}
+        result={ready ? {
+          title: labels.ready, summary, expiresAt: status.expiresAt, downloadLabel: 'Tải PDF',
+          onDownload: () => void download(), onReset: () => select(), disabled: locked,
+        } : undefined}
+        error={error}
+        note={<>PDF được tải lên máy chủ để xử lý. Kết quả có thể tải trong một giờ.<br />{sessionHint}</>}
+      />
     </form>
   );
 }

@@ -1,17 +1,22 @@
+import type { RenderTask } from 'pdfjs-dist';
 import { zipSync } from 'fflate';
 import { pageIndices, validateFiles } from '../pdf/rules';
 import { canvasBlob } from './canvas';
 import type { Format } from './tools';
 
-export async function rasterize(file: File, range: string, dpi: number, format: Format, quality: number, preview = false) {
+export async function rasterize(
+  file: File, range: string, dpi: number, format: Format, quality: number, previewSignal?: AbortSignal,
+) {
   validateFiles([file]);
   const header = new TextDecoder().decode(await file.slice(0, 1024).arrayBuffer());
   if (!/%PDF-\d\.\d/.test(header)) throw new Error('Tệp không có chữ ký định dạng PDF hợp lệ.');
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const assets = `/pdfjs/${pdfjs.version}/`;
   pdfjs.GlobalWorkerOptions.workerSrc = assets + 'pdf.worker.min.mjs';
+  const data = new Uint8Array(await file.arrayBuffer());
+  previewSignal?.throwIfAborted();
   const task = pdfjs.getDocument({
-    data: new Uint8Array(await file.arrayBuffer()),
+    data,
     cMapUrl: assets + 'cmaps/',
     cMapPacked: true,
     standardFontDataUrl: assets + 'standard_fonts/',
@@ -20,17 +25,24 @@ export async function rasterize(file: File, range: string, dpi: number, format: 
     maxImageSize: 16_000_000,
     stopAtErrors: true,
   });
+  let rendering: RenderTask | undefined;
+  const cancelRender = () => rendering?.cancel();
+  previewSignal?.addEventListener('abort', cancelRender, { once: true });
   try {
     const pdf = await task.promise;
+    previewSignal?.throwIfAborted();
     const indices = pageIndices(range, pdf.numPages);
     if (indices.length > 10) throw new Error('Mỗi lượt xuất tối đa 10 trang.');
-    if (preview) indices.splice(1);
+    if (previewSignal) indices.splice(1);
     const entries: Record<string, Uint8Array> = {};
     let pixels = 0;
     let bytes = 0;
     for (const index of indices) {
       const page = await pdf.getPage(index + 1);
-      const viewport = page.getViewport({ scale: (preview ? 72 : dpi) / 72 });
+      previewSignal?.throwIfAborted();
+      const natural = page.getViewport({ scale: 1 });
+      const scale = previewSignal ? Math.min(1, 720 / Math.max(natural.width, natural.height)) : dpi / 72;
+      const viewport = page.getViewport({ scale });
       const width = Math.ceil(viewport.width);
       const height = Math.ceil(viewport.height);
       pixels += width * height;
@@ -42,7 +54,9 @@ export async function rasterize(file: File, range: string, dpi: number, format: 
       canvas.width = width;
       canvas.height = height;
       try {
-        await page.render({ canvas, viewport, background: '#fff' }).promise;
+        rendering = page.render({ canvas, viewport, background: '#fff' });
+        await rendering.promise;
+        previewSignal?.throwIfAborted();
         const blob = await canvasBlob(canvas, format, quality);
         const name = `trang-${String(index + 1).padStart(3, '0')}.${format}`;
         bytes += blob.size;
@@ -63,6 +77,7 @@ export async function rasterize(file: File, range: string, dpi: number, format: 
     }
     throw error;
   } finally {
+    previewSignal?.removeEventListener('abort', cancelRender);
     await task.destroy();
   }
 }

@@ -25,11 +25,10 @@ export function sourcePixels(data: Uint8Array, format: Format) {
   return 0;
 }
 
-export async function assemble(files: File[], format: Format, paper: string, orientation: string, margin: number) {
+async function readImageSources(files: File[], format: Format) {
   if (!files.length || files.length > 10 || files.reduce((sum, file) => sum + file.size, 0) > 30_000_000) {
     throw new Error('Chọn từ 1 đến 10 ảnh, tổng dung lượng tối đa 30 MB.');
   }
-  if (!Number.isFinite(margin) || margin < 0 || margin > 100) throw new Error('Lề phải từ 0 đến 100 pt.');
   const chunks: Uint8Array<ArrayBuffer>[] = [];
   let pixels = 0;
   for (const file of files) {
@@ -43,10 +42,43 @@ export async function assemble(files: File[], format: Format, paper: string, ori
     chunks.push(data);
   }
 
+  return chunks;
+}
+
+function decodeImage(data: Uint8Array<ArrayBuffer>, format: Format) {
+  const type = format === 'jpg' ? 'image/jpeg' : 'image/png';
+  return createImageBitmap(new Blob([data.buffer], { type }), { imageOrientation: 'from-image' });
+}
+
+export async function imageThumbnails(files: File[], format: Format, maxSide = 128) {
+  const sources = await readImageSources(files, format);
+  const thumbnails: Blob[] = [];
+  for (const source of sources) {
+    const bitmap = await decodeImage(source, format);
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    try {
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Trình duyệt không thể tạo canvas.');
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      thumbnails.push(await canvasBlob(canvas, 'png'));
+    } finally {
+      bitmap.close();
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  }
+  return thumbnails;
+}
+
+export async function assemble(files: File[], format: Format, paper: string, orientation: string, margin: number) {
+  if (!Number.isFinite(margin) || margin < 0 || margin > 100) throw new Error('Lề phải từ 0 đến 100 pt.');
+  const sources = await readImageSources(files, format);
   const doc = await PDFDocument.create();
-  for (const data of chunks) {
-    const type = format === 'jpg' ? 'image/jpeg' : 'image/png';
-    const bitmap = await createImageBitmap(new Blob([data.buffer], { type }), { imageOrientation: 'from-image' });
+  for (const data of sources) {
+    const bitmap = await decodeImage(data, format);
     const canvas = document.createElement('canvas');
     canvas.width = bitmap.width;
     canvas.height = bitmap.height;
