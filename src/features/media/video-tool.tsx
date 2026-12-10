@@ -1,11 +1,12 @@
 'use client';
 
+import type { PointerEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { ToolWorkspace } from '../../components/tool-workspace';
 import { ensureJobSession, sessionHint } from '../job-runtime/session-client';
-import { MAX_MERGE_CLIPS, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MIN_TRIM_SECONDS, MP4_SOURCE_FORMATS, ROTATION_ANGLES, mp4SourceFormat, presets, validRange } from './contract';
+import { MAX_MERGE_CLIPS, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MIN_TRIM_SECONDS, MP4_SOURCE_FORMATS, ROTATION_ANGLES, VIDEO_FRAMES, reframeGeometry, mp4SourceFormat, presets, validRange } from './contract';
 import { videoToolNames } from './tool-names';
-import type { Preset, VideoOptions, VideoStatus } from './contract';
+import type { ReframeOptions, VideoAspect, Preset, VideoOptions, VideoStatus } from './contract';
 
 const labels = {
   queued: 'Đang chờ xử lý…',
@@ -35,14 +36,22 @@ function createToken() {
 }
 
 export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
+  const reframing = tool === 'reframe';
+  const [frame, setFrame] = useState<ReframeOptions>({
+    tool: 'reframe', aspect: '16:9', mode: 'fit', anchorX: 0.5, anchorY: 0.5,
+  });
+  const frameDrag = useRef<{ x: number; y: number; anchorX: number; anchorY: number } | null>(null);
   const rotating = tool === 'rotate';
   const muting = tool === 'mute';
   const [degrees, setDegrees] = useState(0);
-  const [aspect, setAspect] = useState(0);
+  const [sourceSize, setSourceSize] = useState<{ width: number; height: number } | null>(null);
+  const aspect = sourceSize ? sourceSize.width / sourceSize.height : 0;
   const [mutePreview, setMutePreview] = useState(true);
   const [playing, setPlaying] = useState(false);
   const quarterTurn = degrees === 90 || degrees === 270;
-  const previewAspect = aspect ? (quarterTurn ? 1 / aspect : aspect) : 16 / 9;
+  const dimensions = VIDEO_FRAMES[frame.aspect];
+  const geometry = reframing && aspect ? reframeGeometry(aspect, frame) : null;
+  const previewAspect = reframing ? dimensions.width / dimensions.height : aspect ? (quarterTurn ? 1 / aspect : aspect) : 16 / 9;
   const merging = tool === 'merge';
   const converting = tool === 'convert-mp4';
   const player = useRef<HTMLVideoElement>(null);
@@ -111,7 +120,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
     setFile(null);
     setDuration(0);
     setDegrees(0);
-    setAspect(0);
+    setSourceSize(null);
     setMutePreview(true);
     setPlaying(false);
     setStart('0');
@@ -164,10 +173,35 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
     }
   }
 
+  function updateFrame(change: Partial<ReframeOptions>) {
+    resetJob();
+    setFrame(previous => ({ ...previous, ...change }));
+  }
+
+  function dragFrame(event: PointerEvent<HTMLDivElement>) {
+    if (!frameDrag.current || !geometry || locked || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const moveX = (geometry.scaledWidth - geometry.width) * rect.width / geometry.width;
+    const moveY = (geometry.scaledHeight - geometry.height) * rect.height / geometry.height;
+    const origin = frameDrag.current;
+    const clamp = (value: number) => Math.min(1, Math.max(0, value));
+    updateFrame({
+      anchorX: moveX > 0 ? clamp(origin.anchorX - (event.clientX - origin.x) / moveX) : origin.anchorX,
+      anchorY: moveY > 0 ? clamp(origin.anchorY - (event.clientY - origin.y) / moveY) : origin.anchorY,
+    });
+  }
+
   async function submit() {
     if (locked || !file) return;
     if (merging && (clips.length < 2 || totalDuration > MAX_VIDEO_SECONDS + 0.01)) return;
     const params = new URLSearchParams({ tool });
+    if (reframing) {
+      if (aspect && !geometry) return;
+      params.set('aspect', frame.aspect);
+      params.set('mode', frame.mode);
+      params.set('anchorX', String(frame.anchorX));
+      params.set('anchorY', String(frame.anchorY));
+    }
     if (rotating) {
       if (!ROTATION_ANGLES.some(angle => angle === degrees)) return;
       params.set('degrees', String(degrees));
@@ -235,7 +269,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
       const link = document.createElement('a');
       link.download = {
         trim: 'video-da-cat.mp4', compress: 'video-da-nen.mp4', 'convert-mp4': 'video-da-chuyen.mp4',
-        merge: 'video-da-ghep.mp4', rotate: 'video-da-xoay.mp4', mute: 'video-da-tat-tieng.mp4',
+        merge: 'video-da-ghep.mp4', reframe: 'video-da-doi-khung.mp4', rotate: 'video-da-xoay.mp4', mute: 'video-da-tat-tieng.mp4',
       }[tool];
       link.href = url;
       document.body.append(link);
@@ -272,19 +306,35 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
       }}
       preview={preview && (
         <div>
-          <div className={rotating ? 'relative mx-auto overflow-hidden rounded-lg bg-black' : undefined}
-            style={rotating ? { aspectRatio: previewAspect, width: `min(100%, ${50 * previewAspect}vh)` } : undefined}>
-            <video key={preview} ref={player} src={preview} controls={!rotating} muted={muting && mutePreview}
+          <div className={rotating || reframing ? 'relative mx-auto overflow-hidden rounded-lg bg-black' : undefined}
+            data-testid={reframing ? 'reframe-preview' : undefined}
+            style={rotating || reframing ? {
+              aspectRatio: previewAspect, width: `min(100%, ${50 * previewAspect}vh)`,
+              touchAction: reframing && frame.mode === 'fill' ? 'none' : undefined,
+            } : undefined}
+            onPointerDown={event => {
+              if (!reframing || frame.mode !== 'fill' || !geometry || locked || event.button !== 0) return;
+              frameDrag.current = { x: event.clientX, y: event.clientY, anchorX: frame.anchorX, anchorY: frame.anchorY };
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={dragFrame}
+            onLostPointerCapture={() => { frameDrag.current = null; }}>
+            <video key={preview} ref={player} src={preview} controls={!rotating && !reframing} muted={muting && mutePreview}
               playsInline preload="metadata" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
-              aria-label="Xem trước video nguồn" className={rotating ? 'absolute left-1/2 top-1/2 max-w-none object-contain' : 'workspace-video'}
+              aria-label="Xem trước video nguồn" className={rotating ? 'absolute left-1/2 top-1/2 max-w-none object-contain' : reframing ? 'absolute max-w-none' : 'workspace-video'}
               style={rotating ? {
                 width: quarterTurn ? `${100 / previewAspect}%` : '100%',
                 height: quarterTurn ? `${100 * previewAspect}%` : '100%',
                 transform: `translate(-50%, -50%) rotate(${degrees}deg)`,
+              } : geometry ? {
+                width: `${100 * geometry.scaledWidth / geometry.width}%`,
+                height: `${100 * geometry.scaledHeight / geometry.height}%`,
+                left: `${-100 * geometry.left / geometry.width}%`,
+                top: `${-100 * geometry.top / geometry.height}%`,
               } : undefined}
               onLoadedMetadata={event => {
                 const { duration: seconds, videoWidth, videoHeight } = event.currentTarget;
-                if (videoWidth && videoHeight) setAspect(videoWidth / videoHeight);
+                if (videoWidth && videoHeight) setSourceSize({ width: videoWidth, height: videoHeight });
                 if (!Number.isFinite(seconds)) return;
                 setDuration(seconds);
                 if (merging && file) setClipDurations(previous => new Map(previous).set(file, seconds));
@@ -294,14 +344,51 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
               onError={() => setError('Trình duyệt không phát được video xem trước. Máy chủ sẽ kiểm tra định dạng khi nhận tệp.')}
             />
           </div>
-          {rotating && <button type="button" className="action secondary mt-2" onClick={() => {
+          {(rotating || reframing) && <button type="button" className="action secondary mt-2" onClick={() => {
             const video = player.current;
             if (video?.paused) void video.play().catch(() => setError('Không phát được video xem trước.'));
             else video?.pause();
           }}>{playing ? 'Tạm dừng' : 'Phát xem trước'}</button>}
         </div>
       )}
-      settings={rotating ? (
+      settings={reframing ? (
+        <fieldset disabled={locked} className="grid gap-3">
+          <legend>Khung đầu ra</legend>
+          <div className="flex flex-wrap gap-2">
+            {(Object.keys(VIDEO_FRAMES) as VideoAspect[]).map(option => (
+              <button key={option} type="button" className="action secondary" aria-pressed={frame.aspect === option}
+                onClick={() => updateFrame({ aspect: option, anchorX: 0.5, anchorY: 0.5 })}>{option}</button>
+            ))}
+          </div>
+          <p>{dimensions.width} × {dimensions.height} px</p>
+          {geometry && sourceSize &&
+            (geometry.scaledWidth > sourceSize.width || geometry.scaledHeight > sourceSize.height) &&
+            <p className="text-sm text-muted">Video được phóng lớn và có thể trông kém sắc nét.</p>}
+          <label className="flex gap-2">
+            <input type="radio" name="reframe-mode" checked={frame.mode === 'fit'} onChange={() => updateFrame({ mode: 'fit' })} />
+            Giữ đủ hình
+          </label>
+          <label className="flex gap-2">
+            <input type="radio" name="reframe-mode" checked={frame.mode === 'fill'} onChange={() => updateFrame({ mode: 'fill' })} />
+            Cắt đầy khung
+          </label>
+          {frame.mode === 'fill' && <div className="grid gap-2">
+            <p className="text-sm text-muted">Kéo trong bản xem trước hoặc chỉnh vị trí cắt bằng thanh trượt.</p>
+            <label className="grid gap-1">Vị trí ngang
+              <input type="range" min={0} max={1} step={0.01} value={frame.anchorX}
+                disabled={!geometry || geometry.scaledWidth === geometry.width}
+                onChange={event => updateFrame({ anchorX: Number(event.target.value) })} />
+            </label>
+            <label className="grid gap-1">Vị trí dọc
+              <input type="range" min={0} max={1} step={0.01} value={frame.anchorY}
+                disabled={!geometry || geometry.scaledHeight === geometry.height}
+                onChange={event => updateFrame({ anchorY: Number(event.target.value) })} />
+            </label>
+            <button type="button" className="action secondary" onClick={() => updateFrame({ anchorX: 0.5, anchorY: 0.5 })}>Căn giữa</button>
+          </div>}
+          {aspect > 0 && !geometry && <p role="alert">Tỷ lệ nguồn quá lớn cho khung này.</p>}
+        </fieldset>
+      ) : rotating ? (
         <fieldset disabled={locked} className="grid gap-3">
           <legend>Góc xoay</legend>
           <div className="flex flex-wrap gap-2">
@@ -413,7 +500,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
       )}
       action={{
         label: videoToolNames[tool],
-        disabled: !file || locked || (rotating && degrees === 0) || duration > MAX_VIDEO_SECONDS + 0.01 ||
+        disabled: !file || locked || (rotating && degrees === 0) || (reframing && !!aspect && !geometry) || duration > MAX_VIDEO_SECONDS + 0.01 ||
           (merging && (clips.length < 2 || totalDuration > MAX_VIDEO_SECONDS + 0.01)),
         onClick: () => void submit(),
       }}
@@ -431,7 +518,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
         expiresAt: status.expiresAt,
         downloadLabel: 'Tải MP4',
         onDownload: () => void download(),
-        onReset: () => { resetJob(); setClips([]); setClipDurations(new Map()); setFile(null); setDegrees(0); setAspect(0); setMutePreview(true); setPlaying(false); setDuration(0); setStart('0'); setEnd(''); },
+        onReset: () => { resetJob(); setClips([]); setClipDurations(new Map()); setFile(null); setDegrees(0); setSourceSize(null); setMutePreview(true); setPlaying(false); setDuration(0); setStart('0'); setEnd(''); },
         disabled: Boolean(busy),
       } : undefined}
       error={error}

@@ -16,7 +16,7 @@ export function generateStaticParams() {
 export default async function VideoPage({ params }: { params: Promise<{ tool: string }> }) {
   const { tool } = await params;
   if (!isVideoTool(tool)) notFound();
-  const feature = tool === 'merge' ? 'videoMerge' : tool === 'convert-mp4' ? 'videoConvert'
+  const feature = tool === 'reframe' ? 'videoReframe' : tool === 'merge' ? 'videoMerge' : tool === 'convert-mp4' ? 'videoConvert'
     : tool === 'rotate' || tool === 'mute' ? 'videoEdits' : undefined;
   if (feature) {
     await connection();
