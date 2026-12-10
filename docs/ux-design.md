@@ -1,4 +1,4 @@
-# Xưởng Tệp · Thiết kế trải nghiệm và hệ thống giao diện
+# MediaKit · Thiết kế trải nghiệm và hệ thống giao diện
 
 ## 1. Kiến trúc thông tin và điều hướng
 
@@ -27,7 +27,7 @@ flowchart TD
 
 ### Chuyển tiếp công cụ
 
-Kết quả PDF có thể đề xuất **một** bước tiếp theo phù hợp với định dạng, chẳng hạn `Gộp → Đánh số → Nén → Bảo vệ`. Nút chính luôn là **Tải xuống**. Nút phụ **Dùng kết quả cho bước tiếp theo** mở một danh sách đích hợp lệ. Trang đích cho xem tên tệp nhận được, đổi tệp và xác nhận nếu cần đưa tệp từ xử lý local lên máy chủ.
+Kết quả PDF có thể đề xuất **một** bước tiếp theo phù hợp với định dạng, chẳng hạn `Ghép → Đánh số → Nén → Bảo vệ`. Nút chính luôn là **Tải xuống**. Nút phụ **Dùng kết quả cho bước tiếp theo** mở một danh sách đích hợp lệ. Trang đích cho xem tên tệp nhận được, đổi tệp và xác nhận nếu cần đưa tệp từ xử lý local lên máy chủ.
 
 - **Local → local.** Giữ Blob trong bộ nhớ của phiên điều hướng cùng tab. Truyền tham chiếu qua store cấp app, thu hồi object URL khi không còn cần. Lần tải lại làm mất tệp bộ nhớ, giao diện hiện lại dropzone.
 - **Local → server.** Chuyển Blob thành File trong bộ nhớ, rồi upload qua API hiện có sau khi người dùng xác nhận.
@@ -68,11 +68,11 @@ Kết quả PDF có thể đề xuất **một** bước tiếp theo phù hợp 
 
 ### 3.1 Tool Hub
 
-Hero chứa tiêu đề, ô tìm kiếm và quota theo phiên. `Cmd/Ctrl+K` đưa focus vào tìm kiếm, `Escape` xóa từ khóa. Tra cứu bỏ dấu và chuyển đ → d, hỗ trợ nhiều từ gõ rời như “giữ số 0”, “mật khẩu”, “cắt video”. Bộ lọc thay đổi cùng bộ kết quả khi gõ. Công cụ gần đây lưu chỉ URL trong trình duyệt và hiện khi không tìm/lọc. Tối đa chín card ở lượt đầu, nút hiện thêm mở nhóm tiếp. Riêng chế độ chỉnh sửa PPTX và OCR bảng scan chỉ hiện khi API công bố cờ tương ứng.
+Tất cả công cụ và tên MediaKit dẫn về trang tổng hợp. Công cụ PDF, Công cụ Video và Chuyển đổi định dạng mở từng danh mục. Hero chứa tiêu đề, ô tìm kiếm và quota theo phiên. `Cmd/Ctrl+K` đưa focus vào tìm kiếm, `Escape` xóa từ khóa. Tra cứu bỏ dấu và chuyển đ → d, hỗ trợ nhiều từ gõ rời như “giữ số 0”, “mật khẩu”, “cắt video”. Bộ lọc thay đổi cùng bộ kết quả khi gõ. Công cụ gần đây lưu chỉ URL trong trình duyệt và hiện khi không tìm/lọc. Tối đa chín card ở lượt đầu, nút hiện thêm mở nhóm tiếp. Riêng chế độ chỉnh sửa PPTX và OCR bảng scan chỉ hiện khi API công bố cờ tương ứng.
 
 ### 3.2 Workspace PDF trực quan
 
-- **Gộp.** Dropzone nhận nhiều PDF. Rail bên trái hiển thị thứ tự tệp, tên, số trang và thumbnail theo nhu cầu. Kéo-thả hoặc nút Lên/Xuống để đổi thứ tự. Hiển thị vị trí nguồn và số trang dự kiến trước khi xuất.
+- **Ghép.** Dropzone nhận nhiều PDF. Rail bên trái hiển thị thứ tự tệp, tên, số trang và thumbnail theo nhu cầu. Kéo-thả hoặc nút Lên/Xuống để đổi thứ tự. Hiển thị vị trí nguồn và số trang dự kiến trước khi xuất.
 - **Tách.** Nhập phạm vi và đánh dấu trang trên preview. Cú pháp nhiều vùng `1-3, 5, 8-10` đã có trong Workspace Tách PDF. Kiểm tra trang vượt giới hạn và vùng trùng trước khi xuất.
 - **Chữ ký, watermark, số trang.** Giữ khung preview ở trái và control ở phải, preview xuống trước tùy chọn trên mobile. Dùng tọa độ chuẩn hóa theo CropBox hiển thị để zoom và xoay không làm đổi điểm neo. Cung cấp giá trị vị trí/kích cỡ qua control bàn phím, cùng nút xóa dấu. Watermark có mờ và góc. Đánh số xem trước số đầu và số cuối. Ghi rõ chữ ký này là hình hiển thị.
 - **Nén.** Chọn mức Giữ chất lượng hoặc Nén mạnh khi máy chủ bật preset này. Thẻ kết quả hiển thị dung lượng trước/sau và thời hạn tải.
@@ -105,7 +105,7 @@ Hero chứa tiêu đề, ô tìm kiếm và quota theo phiên. `Cmd/Ctrl+K` đư
 | Adapter video | [video-tool.tsx](../src/features/media/video-tool.tsx) | Cắt và nén video thực tế qua API, giữ xác thực và các đường dẫn hiện có. |
 | Token CSS | [styles.css](../src/app/styles.css) | Màu, kiểu chữ, nhóm icon, focus, chuyển động và responsive. |
 
-Phạm vi đã tích hợp gồm Tool Hub, Workspace cắt/nén video, Workspace Gộp/Tách PDF, Chèn chữ ký, Watermark, Đánh số trang, Nén, Bảo vệ, Mở khóa, chuyển đổi PDF ↔ JPG/PNG, Office → PDF và chuyển tiếp Gộp → Đánh số → Nén trong một tab. Hai bước đầu ở trên trình duyệt. Bước Nén gửi bản đã đánh số khi người dùng bấm nút nén. Drawer tổng hợp tác vụ, màn quản trị mã mời và các Workspace còn lại được thiết kế ở trên.
+Phạm vi đã tích hợp gồm Tool Hub, Workspace cắt/nén video, Workspace Ghép/Tách PDF, Chèn chữ ký, Watermark, Đánh số trang, Nén, Bảo vệ, Mở khóa, chuyển đổi PDF ↔ JPG/PNG, Office → PDF và chuyển tiếp Ghép → Đánh số → Nén trong một tab. Hai bước đầu ở trên trình duyệt. Bước Nén gửi bản đã đánh số khi người dùng bấm nút nén. Drawer tổng hợp tác vụ, màn quản trị mã mời và các Workspace còn lại được thiết kế ở trên.
 
 ### Chạy local
 

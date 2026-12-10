@@ -12,7 +12,7 @@ test('hub searches without accents, filters, shows experiments and remembers ope
     const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
     await page.goto(base);
     await page.getByText('Lượt còn lại trong giờ').waitFor();
-    const start = page.getByRole('link', { name: /Gộp PDF.*Ghép nhiều/ });
+    const start = page.getByRole('link', { name: /Ghép PDF.*Ghép nhiều/ });
     await start.waitFor();
     await page.keyboard.press('Control+k');
     const search = page.getByRole('searchbox', { name: 'Tìm công cụ' });
@@ -23,14 +23,62 @@ test('hub searches without accents, filters, shows experiments and remembers ope
     assert.equal(await search.inputValue(), '');
     await page.getByRole('button', { name: 'OCR', exact: true }).click();
     await page.getByRole('link', { name: /Thử nghiệm.*PDF scan sang Excel/ }).waitFor();
-    await page.getByRole('button', { name: 'Video', exact: true }).click();
-    const trim = page.getByRole('link', { name: /Cắt video MP4.*Xem trước/ });
+    await page.getByRole('button', { name: 'Công cụ Video', exact: true }).click();
+    const trim = page.getByRole('link', { name: /Cắt Video.*Xem trước/ });
     await trim.click();
     await page.waitForURL('**/video/trim');
     await page.goto(base);
-    await page.getByRole('region', { name: 'Công cụ dùng gần đây' }).getByRole('link', { name: 'Cắt video MP4' }).waitFor();
+    await page.getByRole('region', { name: 'Công cụ dùng gần đây' }).getByRole('link', { name: 'Cắt Video' }).waitFor();
     if (process.env.HUB_SCREENSHOT) await page.screenshot({ path: process.env.HUB_SCREENSHOT, fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('header opens three tool groups and Tất cả công cụ returns to the MediaKit hub', async () => {
+  const browser = await launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
+    page.setDefaultTimeout(6000);
+    await page.goto(base);
+    const header = page.getByRole('banner');
+    const navigation = header.getByRole('navigation');
+    assert.deepEqual(await navigation.getByRole('link').allTextContents(), ['Tất cả công cụ', 'Công cụ PDF', 'Công cụ Video', 'Chuyển đổi định dạng']);
+    assert.equal(await page.title(), 'MediaKit');
+    await header.getByRole('link', { name: 'MediaKit', exact: true }).waitFor();
+
+    await navigation.getByRole('link', { name: 'Công cụ PDF', exact: true }).click();
+    await page.getByRole('heading', { level: 1, name: 'Công cụ PDF' }).waitFor();
+    await page.getByRole('link', { name: /Ghép PDF.*Ghép nhiều/ }).waitFor();
+    assert.deepEqual((await page.locator('.hub-card h3').allTextContents()).slice(0, 3), ['Ghép PDF', 'Tách PDF', 'Word sang PDF']);
+    assert.equal(await page.getByRole('link', { name: /Cắt Video.*Xem trước/ }).count(), 0);
+
+    await navigation.getByRole('link', { name: 'Chuyển đổi định dạng', exact: true }).click();
+    await page.getByRole('heading', { level: 1, name: 'Chuyển đổi định dạng' }).waitFor();
+    await page.getByRole('link', { name: /PDF sang Excel.*Trích bảng/ }).waitFor();
+    assert.equal(await page.getByRole('link', { name: /Ghép PDF.*Ghép nhiều/ }).count(), 0);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const video = navigation.getByRole('link', { name: 'Công cụ Video', exact: true });
+    await video.click();
+    await page.getByRole('heading', { level: 1, name: 'Công cụ Video' }).waitFor();
+    assert.deepEqual(await page.locator('.hub-card h3').allTextContents(), ['Cắt Video', 'Nén Video']);
+    assert.equal(await video.getAttribute('aria-current'), 'page');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.getByRole('link', { name: /Cắt Video.*Xem trước/ }).click();
+    await page.waitForURL('**/video/trim');
+    assert.equal(await video.getAttribute('aria-current'), 'location');
+
+    await page.setViewportSize({ width: 320, height: 844 });
+    const home = navigation.getByRole('link', { name: 'Tất cả công cụ', exact: true });
+    await home.click();
+    await page.getByRole('heading', { level: 1, name: 'Tất cả công cụ' }).waitFor();
+    assert.equal(await home.getAttribute('aria-current'), 'page');
+    assert.equal(await navigation.getByRole('link', { name: 'Công cụ Video' }).getAttribute('aria-current'), null);
+    await page.getByRole('link', { name: /Ghép PDF.*Ghép nhiều/ }).waitFor();
+    await page.getByRole('link', { name: /Cắt Video.*Xem trước/ }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   } finally {
     await browser.close();
@@ -49,7 +97,7 @@ test('video workspace accepts a file, exposes timeline, and downloads a real job
     await page.getByLabel('Xem trước video nguồn').waitFor();
     await page.getByRole('slider', { name: 'Chọn điểm cuối' }).waitFor();
     await end.fill('2');
-    await page.getByRole('button', { name: 'Cắt video MP4', exact: true }).click();
+    await page.getByRole('button', { name: 'Cắt Video', exact: true }).click();
     const ready = page.getByRole('region', { name: 'Kết quả xử lý' });
     await ready.getByText(/Hết hạn tải sau/).waitFor({ timeout: 25000 });
     if (process.env.WORKSPACE_SCREENSHOT) await page.screenshot({ path: process.env.WORKSPACE_SCREENSHOT, fullPage: true });
@@ -84,7 +132,7 @@ test('workspace sends cancellation and removes its progress control', {
     });
     await page.goto(base + '/video/compress');
     await page.locator('input[type=file]').setInputFiles(process.env.TEST_VIDEO);
-    await page.getByRole('button', { name: 'Nén video MP4', exact: true }).click();
+    await page.getByRole('button', { name: 'Nén Video', exact: true }).click();
     await page.getByText('42%').waitFor();
     await page.getByRole('button', { name: 'Hủy job', exact: true }).click();
     await page.getByText('Đã hủy job.').waitFor();

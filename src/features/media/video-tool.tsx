@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ToolWorkspace } from '../../components/tool-workspace';
 import { ensureJobSession, sessionHint } from '../job-runtime/session-client';
-import { MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MIN_TRIM_SECONDS, presets, validRange, videoTools } from './contract';
+import { MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MIN_TRIM_SECONDS, presets, validRange } from './contract';
+import { videoToolNames } from './tool-names';
 import type { Preset, VideoOptions, VideoStatus } from './contract';
 
 const labels = {
@@ -260,7 +261,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
         </fieldset>
       )}
       action={{
-        label: videoTools[tool].title,
+        label: videoToolNames[tool],
         disabled: !file || locked || duration > MAX_VIDEO_SECONDS + 0.01,
         onClick: () => void submit(),
       }}

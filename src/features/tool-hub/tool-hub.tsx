@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ChevronDown, Clock3, Search, X } from 'lucide-react';
-import { catalog, categories, searchKey } from './catalog';
-import type { Capability, Category, ToolCard } from './catalog';
+import { belongsToGroup, catalog, categories, searchKey } from './catalog';
+import type { Capability, Category, ToolCard, ToolGroup } from './catalog';
 import { QuotaCard } from './quota';
 
 const RECENT = 'xuong-tep:recent-tools';
@@ -38,7 +38,7 @@ function Card({ tool, onVisit }: { tool: ToolCard; onVisit: (href: string) => vo
   );
 }
 
-export function ToolHub() {
+export function ToolHub({ group }: { group?: ToolGroup } = {}) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<Category>('all');
   const [limit, setLimit] = useState(PAGE);
@@ -72,21 +72,26 @@ export function ToolHub() {
   }
 
   const tokens = searchKey(query).split(' ').filter(Boolean);
-  const available = indexed.filter(({ tool }) => !tool.experimental || capabilities[tool.experimental] === true);
+  const available = indexed.filter(({ tool }) => (
+    (!group || belongsToGroup(tool, group)) &&
+    (!tool.experimental || capabilities[tool.experimental] === true)
+  ));
+  const filters = group ? categories.filter(item => item.id === 'all' || group.categories.some(id => id === item.id)) : categories;
+  const showFilters = !group || group.categories.length > 1;
   const matches = available.filter(({ tool, key }) =>
     (category === 'all' || tool.category === category) && tokens.every(word => key.includes(word)));
   const recentlyUsed = recent.flatMap(href => available.filter(({ tool }) => tool.href === href).map(({ tool }) => tool));
-  const showRecent = recentlyUsed.length > 0 && tokens.length === 0 && category === 'all';
+  const showRecent = !group && recentlyUsed.length > 0 && tokens.length === 0 && category === 'all';
 
   return (
     <div className="tool-hub">
       <section className="hub-hero">
         <div className="min-w-0">
-          <h1>Công cụ xử lý tệp</h1>
-          <p>Chuyển đổi, chỉnh sửa và nén PDF, ảnh, tài liệu Office và video.</p>
+          <h1>{group?.title ?? 'Tất cả công cụ'}</h1>
+          <p>{group?.description ?? 'Chuyển đổi, chỉnh sửa và nén PDF, ảnh, tài liệu Office và video.'}</p>
           <div className="hub-search" role="search">
             <Search size={20} aria-hidden />
-            <input ref={input} type="search" aria-label="Tìm công cụ" placeholder="Tìm công cụ, ví dụ giữ số 0 ở đầu…"
+            <input ref={input} type="search" aria-label="Tìm công cụ" placeholder={group ? 'Tìm trong nhóm công cụ…' : 'Tìm công cụ, ví dụ giữ số 0 ở đầu…'}
               value={query} onChange={event => { setQuery(event.target.value); setLimit(PAGE); }}
               onKeyDown={event => {
                 if (event.key === 'Escape') { setQuery(''); setLimit(PAGE); }
@@ -113,15 +118,15 @@ export function ToolHub() {
           <h2 id="hub-title">Danh mục công cụ</h2>
           <p role="status">{matches.length} công cụ</p>
         </div>
-        <div className="hub-filters" role="group" aria-label="Lọc nhóm công cụ">
-          {categories.map(item => <button key={item.id} type="button" aria-pressed={category === item.id}
+        {showFilters && <div className="hub-filters" role="group" aria-label="Lọc nhóm công cụ">
+          {filters.map(item => <button key={item.id} type="button" aria-pressed={category === item.id}
             onClick={() => { setCategory(item.id); setLimit(PAGE); }}>{item.label}</button>)}
-        </div>
+        </div>}
         {matches.length === 0 ? (
           <div className="hub-empty">
             <Search size={22} aria-hidden />
             <h3>Không tìm thấy công cụ</h3>
-            <p>Thử từ khóa khác hoặc xem tất cả nhóm.</p>
+            <p>{group ? 'Thử từ khóa khác hoặc xóa bộ lọc.' : 'Thử từ khóa khác hoặc xem tất cả nhóm.'}</p>
             <button type="button" className="action secondary" onClick={() => {
               setQuery(''); setCategory('all'); setLimit(PAGE); input.current?.focus();
             }}>Xóa bộ lọc</button>

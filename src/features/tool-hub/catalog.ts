@@ -1,4 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
+import { videoToolNames } from '../media/tool-names';
+import { tools as pdfTools } from '../pdf/tools';
 import {
   Combine, FileImage, FileKey, FileLock2, FileText, FileUp, FileVideo,
   Hash, ImagePlus, Maximize2, Presentation, ScanLine, Scissors, Sheet, Signature, Stamp,
@@ -6,20 +8,50 @@ import {
 
 export const categories = [
   { id: 'all', label: 'Tất cả' },
-  { id: 'pdf', label: 'PDF' },
+  { id: 'pdf', label: 'Công cụ PDF' },
   { id: 'office', label: 'Chuyển đổi Office' },
   { id: 'image', label: 'Ảnh' },
   { id: 'ocr', label: 'OCR' },
-  { id: 'video', label: 'Video' },
+  { id: 'video', label: 'Công cụ Video' },
 ] as const;
 
 export type Category = typeof categories[number]['id'];
+type ToolCategory = Exclude<Category, 'all'>;
+type ToolGroupId = 'pdf' | 'video' | 'chuyen-doi';
+
+export type ToolGroup = {
+  id: ToolGroupId;
+  href: string;
+  title: string;
+  description: string;
+  categories: readonly ToolCategory[];
+};
+
+export const toolGroups: readonly ToolGroup[] = [
+  {
+    id: 'pdf', href: '/cong-cu/pdf', title: 'Công cụ PDF',
+    description: 'Ghép, tách, chuyển Word sang PDF và chỉnh sửa tài liệu PDF.',
+    categories: ['pdf'],
+  },
+  {
+    id: 'video', href: '/cong-cu/video', title: 'Công cụ Video',
+    description: 'Cắt đoạn cần giữ hoặc giảm dung lượng video MP4.',
+    categories: ['video'],
+  },
+  {
+    id: 'chuyen-doi', href: '/cong-cu/chuyen-doi', title: 'Chuyển đổi định dạng',
+    description: 'Chuyển đổi giữa PDF, tài liệu Office và ảnh. Nhận dạng chữ từ ảnh và bản scan.',
+    categories: ['office', 'image', 'ocr'],
+  },
+];
+
 export type Capability = 'scanXlsx' | 'editablePptx';
 export type ToolCard = {
   href: string;
   title: string;
   description: string;
-  category: Exclude<Category, 'all'>;
+  category: ToolCategory;
+  group?: ToolGroupId;
   tone?: 'pdf' | 'office' | 'excel' | 'image' | 'ocr' | 'video';
   icon: LucideIcon;
   keywords?: string;
@@ -27,12 +59,12 @@ export type ToolCard = {
 };
 
 export const catalog: readonly ToolCard[] = [
-  { href: '/pdf/merge', title: 'Gộp PDF', description: 'Ghép nhiều tệp PDF theo thứ tự bạn chọn.', category: 'pdf', icon: Combine, keywords: 'ghép nối hợp nhất sắp xếp thứ tự' },
-  { href: '/word-to-pdf', title: 'Word sang PDF', description: 'Chuyển tài liệu Word .docx thành PDF.', category: 'office', icon: FileText, keywords: 'chuyển docx office libreoffice' },
+  { href: '/pdf/merge', title: pdfTools.merge.title, description: 'Ghép nhiều tệp PDF theo thứ tự bạn chọn.', category: 'pdf', icon: Combine, keywords: 'gộp ghép nối hợp nhất sắp xếp thứ tự' },
+  { href: '/pdf/split', title: pdfTools.split.title, description: 'Trích trang lẻ hoặc nhiều khoảng sang một PDF mới.', category: 'pdf', icon: Scissors, keywords: 'cắt trang trích riêng' },
+  { href: '/word-to-pdf', title: 'Word sang PDF', description: 'Chuyển tài liệu Word .docx thành PDF.', category: 'office', group: 'pdf', icon: FileText, keywords: 'chuyển docx office libreoffice' },
   { href: '/pdf/compress', title: 'Nén PDF', description: 'Giữ nguyên chất lượng hoặc nén mạnh để giảm dung lượng.', category: 'pdf', icon: Maximize2, keywords: 'giảm dung lượng làm nhỏ tệp chất lượng' },
-  { href: '/pdf/split', title: 'Tách PDF', description: 'Trích trang lẻ hoặc nhiều khoảng sang một PDF mới.', category: 'pdf', icon: Scissors, keywords: 'cắt trang trích riêng' },
   { href: '/pdf-to-xlsx', title: 'PDF sang Excel', description: 'Trích bảng có đường kẻ và giữ mã có số 0 ở đầu.', category: 'office', tone: 'excel', icon: Sheet, keywords: 'giữ số 0 số không số 0 đầu bảng xlsx' },
-  { href: '/video/trim', title: 'Cắt video MP4', description: 'Xem trước và chọn chính xác đoạn video cần giữ.', category: 'video', icon: Scissors, keywords: 'trim mốc đầu mốc cuối timeline' },
+  { href: '/video/trim', title: videoToolNames.trim, description: 'Xem trước và chọn chính xác đoạn video cần giữ.', category: 'video', icon: Scissors, keywords: 'mp4 trim mốc đầu mốc cuối timeline' },
   { href: '/ocr', title: 'OCR tiếng Việt', description: 'Nhận dạng ảnh và PDF scan. Tải TXT hoặc PDF tìm kiếm.', category: 'ocr', icon: ScanLine, keywords: 'nhận diện văn bản tìm kiếm chữ scan tesseract việt anh' },
   { href: '/pdf-to-docx', title: 'PDF sang Word', description: 'Tái dựng chữ, ảnh và bảng có đường kẻ trong Word.', category: 'office', icon: FileText, keywords: 'docx sửa chỉnh sửa văn bản' },
   { href: '/pdf/protect', title: 'Đặt mật khẩu PDF', description: 'Bảo vệ tệp PDF bằng mật khẩu mở tệp.', category: 'pdf', icon: FileLock2, keywords: 'mã hoá mã hóa AES bảo mật protect' },
@@ -49,8 +81,12 @@ export const catalog: readonly ToolCard[] = [
   { href: '/pdf/to-png', title: 'PDF sang PNG', description: 'Xuất trang thành ảnh PNG hoặc ZIP nếu có nhiều trang.', category: 'image', icon: FileImage, keywords: 'hình ảnh' },
   { href: '/pdf/from-jpg', title: 'JPG sang PDF', description: 'Gom ảnh JPG, sắp xếp trang và chọn khổ giấy.', category: 'image', icon: ImagePlus, keywords: 'jpeg hình ảnh chèn ảnh' },
   { href: '/pdf/from-png', title: 'PNG sang PDF', description: 'Gom ảnh PNG và chọn khổ trang cho tài liệu.', category: 'image', icon: FileUp, keywords: 'hình ảnh chèn ảnh' },
-  { href: '/video/compress', title: 'Nén video MP4', description: 'Chọn giữ chất lượng hoặc ưu tiên tệp nhỏ hơn.', category: 'video', icon: FileVideo, keywords: 'giảm dung lượng thu nhỏ ffmpeg' },
+  { href: '/video/compress', title: videoToolNames.compress, description: 'Chọn giữ chất lượng hoặc ưu tiên tệp nhỏ hơn.', category: 'video', icon: FileVideo, keywords: 'mp4 giảm dung lượng thu nhỏ ffmpeg' },
 ];
+
+export function belongsToGroup(tool: ToolCard, group: ToolGroup) {
+  return tool.group ? tool.group === group.id : group.categories.includes(tool.category);
+}
 
 export function searchKey(value: string) {
   return value.toLocaleLowerCase('vi').normalize('NFD').replace(/\p{M}+/gu, '')

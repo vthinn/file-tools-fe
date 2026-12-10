@@ -1,6 +1,6 @@
 export const tools = {
   merge: {
-    title: 'Gộp PDF',
+    title: 'Ghép PDF',
     description: 'Đổi thứ tự tệp và ghép tất cả các trang thành một PDF.',
     outputName: 'pdf-da-gop.pdf',
   },

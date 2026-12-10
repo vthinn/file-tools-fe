@@ -22,7 +22,7 @@ test('merge preserves order and split extracts the selected page locally', async
     const b = { name: 'b.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await second.save()) };
     const base = process.env.TEST_BASE_URL ?? 'http://127.0.0.1:3185';
     for (const [tool, action, files, expected] of [
-      ['merge', 'Gộp PDF', [a, b], [300, 500, 200]], ['split', 'Tách PDF', [a], [500]],
+      ['merge', 'Ghép PDF', [a, b], [300, 500, 200]], ['split', 'Tách PDF', [a], [500]],
     ]) {
       assert.equal((await page.goto(base + '/pdf/' + tool)).status(), 200);
       await page.locator('input[type=file]').setInputFiles(files);
@@ -102,7 +102,7 @@ test('drag-order flows directly from merge to numbering to real compression', as
     assert.match(await rows.first().innerText(), /first\.pdf/);
     await page.getByRole('button', { name: 'Đưa first.pdf xuống' }).click();
     assert.match(await rows.first().innerText(), /second\.pdf/);
-    await page.getByRole('button', { name: 'Gộp PDF', exact: true }).click();
+    await page.getByRole('button', { name: 'Ghép PDF', exact: true }).click();
     await page.getByRole('button', { name: 'Tiếp tục đánh số trang' }).click();
     await page.waitForURL('**/pdf/page-numbers');
     await page.getByText('pdf-da-gop.pdf · 3 trang').waitFor();

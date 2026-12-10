@@ -1,4 +1,4 @@
-# Xưởng Tệp Frontend
+# MediaKit · Frontend
 
 Giao diện Next.js và các công cụ PDF chạy trên thiết bị.
 
