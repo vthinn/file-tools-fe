@@ -16,8 +16,9 @@ test('Workspace reorders clips by drag and downloads MP4 in displayed order', { 
     await page.locator('input[type=file]').setInputFiles(['a.mp4', 'b.mp4', 'c.mp4'].map(name => join(fixtures, name)));
     const clips = page.getByRole('list', { name: 'Thứ tự clip' }).getByRole('listitem');
     await clips.nth(2).dragTo(clips.nth(0));
-    await page.getByRole('button', { name: 'Đưa b.mp4 lên' }).click();
-    await page.getByRole('button', { name: 'Đưa b.mp4 xuống' }).click();
+    await page.getByRole('button', { name: 'Đưa b.mp4 lên' }).press('Enter');
+    assert.deepEqual((await clips.allTextContents()).map(row => row.slice(0, 5)), ['c.mp4', 'b.mp4', 'a.mp4']);
+    await page.getByRole('button', { name: 'Đưa b.mp4 xuống' }).press('Space');
     assert.deepEqual((await clips.allTextContents()).map(row => row.slice(0, 5)), ['c.mp4', 'a.mp4', 'b.mp4']);
     await page.getByRole('button', { name: 'Ghép Video', exact: true }).click();
     const ready = page.getByRole('region', { name: 'Kết quả xử lý' });

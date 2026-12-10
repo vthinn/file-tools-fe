@@ -17,6 +17,9 @@ test('Workspace converts MOV, AVI, MKV and WebM and downloads playable MP4', { s
     for (const format of ['mov', 'avi', 'mkv', 'webm']) {
       await picker.setInputFiles(join(fixtures, 'fixture.' + format));
       await page.getByText('Dùng cho PowerPoint', { exact: true }).waitFor();
+      if (format === 'avi') {
+        await page.getByRole('alert').filter({ hasText: 'Trình duyệt không phát được video xem trước' }).waitFor();
+      }
       await page.getByRole('button', { name: 'Chuyển sang MP4', exact: true }).click();
       const ready = page.getByRole('region', { name: 'Kết quả xử lý' });
       await ready.getByRole('button', { name: 'Tải MP4' }).waitFor();
