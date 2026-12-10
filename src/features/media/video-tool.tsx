@@ -4,7 +4,7 @@ import type { PointerEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { ToolWorkspace } from '../../components/tool-workspace';
 import { ensureJobSession, sessionHint } from '../job-runtime/session-client';
-import { MAX_MERGE_CLIPS, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MIN_TRIM_SECONDS, MP4_SOURCE_FORMATS, ROTATION_ANGLES, VIDEO_FRAMES, reframeGeometry, mp4SourceFormat, presets, validRange } from './contract';
+import { BYTES_PER_MB, validTargetBytes, MAX_MERGE_CLIPS, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MIN_TRIM_SECONDS, MP4_SOURCE_FORMATS, ROTATION_ANGLES, VIDEO_FRAMES, reframeGeometry, mp4SourceFormat, presets, validRange } from './contract';
 import { videoToolNames } from './tool-names';
 import type { ReframeOptions, VideoAspect, Preset, VideoOptions, VideoStatus } from './contract';
 
@@ -64,12 +64,28 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
   const [duration, setDuration] = useState(0);
   const [start, setStart] = useState('0');
   const [end, setEnd] = useState('');
-  const [preset, setPreset] = useState<Preset>('quality');
+  const [preset, setPreset] = useState<Preset | 'target'>('quality');
+  const [targetEnabled, setTargetEnabled] = useState(false);
+  const [targetMB, setTargetMB] = useState('10');
   const [status, setStatus] = useState<VideoStatus | null>(null);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const pending = status?.state === 'queued' || status?.state === 'running';
   const locked = pending || Boolean(busy);
+  const targeting = tool === 'compress' && preset === 'target';
+  const targetBytes = Number(targetMB) * BYTES_PER_MB;
+  const validTarget = /^[0-9]+$/.test(targetMB) && validTargetBytes(targetBytes);
+  const alreadyFits = !!file && validTarget && file.size <= targetBytes;
+
+  useEffect(() => {
+    if (tool !== 'compress') return;
+    const controller = new AbortController();
+    void fetch('/api/capabilities', { signal: controller.signal, cache: 'no-store' })
+      .then(async response => response.ok && (await response.json()).videoTargetCompression === true)
+      .then(enabled => { if (!controller.signal.aborted) setTargetEnabled(enabled); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [tool]);
 
   useEffect(() => {
     if (!file) { setPreview(''); return; }
@@ -214,7 +230,13 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
       }
       params.set('start', start);
       params.set('end', end);
-    } else if (tool === 'compress') params.set('preset', preset);
+    } else if (tool === 'compress') {
+      if (targeting) {
+        if (!targetEnabled || !validTarget || alreadyFits) return;
+        params.set('targetBytes', String(targetBytes));
+      }
+      params.set('preset', preset);
+    }
 
     if (!token.current || status) token.current = createToken();
     setStatus(null);
@@ -496,11 +518,37 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
               <span>{presets[id].description}</span>
             </label>
           ))}
+          {targetEnabled && (
+            <label className="video-option">
+              <input type="radio" name="preset" value="target" checked={targeting}
+                onChange={() => { resetJob(); setPreset('target'); }} />
+              <span className="font-semibold">Theo dung lượng mục tiêu</span>
+              <span>Đặt kích thước tối đa cho video tải xuống.</span>
+            </label>
+          )}
+          {targeting && (
+            <div className="grid gap-2">
+              <label className="grid gap-1">
+                Dung lượng tối đa (MB)
+                <input className="rounded-lg border border-line bg-canvas px-3 py-2" type="number" min={1} max={250} step={1} inputMode="numeric"
+                  value={targetMB} onChange={event => { resetJob(); setTargetMB(event.target.value); }} />
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {[10, 25].map(mb => (
+                  <button key={mb} type="button" className="action secondary" aria-pressed={targetMB === String(mb)}
+                    onClick={() => { resetJob(); setTargetMB(String(mb)); }}>{mb} MB</button>
+                ))}
+              </div>
+              <p role="status">{!validTarget ? 'Nhập số nguyên từ 1 đến 250 MB.'
+                : alreadyFits ? 'Video đã vừa dung lượng mục tiêu. Bạn có thể dùng tệp gốc.'
+                : `Tệp nguồn ${file ? fileSize(file.size) : 'chưa chọn'} · Mục tiêu tối đa ${fileSize(targetBytes)}`}</p>
+            </div>
+          )}
         </fieldset>
       )}
       action={{
         label: videoToolNames[tool],
-        disabled: !file || locked || (rotating && degrees === 0) || (reframing && !!aspect && !geometry) || duration > MAX_VIDEO_SECONDS + 0.01 ||
+        disabled: !file || locked || (targeting && (!targetEnabled || !validTarget || alreadyFits)) || (rotating && degrees === 0) || (reframing && !!aspect && !geometry) || duration > MAX_VIDEO_SECONDS + 0.01 ||
           (merging && (clips.length < 2 || totalDuration > MAX_VIDEO_SECONDS + 0.01)),
         onClick: () => void submit(),
       }}
@@ -514,7 +562,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
       } : undefined}
       result={status?.state === 'ready' ? {
         title: labels.ready,
-        summary: result?.inputHadAudio === false ? 'Video nguồn đã không có âm thanh.' : result ? `${tool === 'compress' && reduction > 0 ? `Giảm ${reduction}% · ` : ''}${fileSize(result.inputBytes)} → ${fileSize(result.outputBytes)}${tool === 'compress' && result.outputBytes >= result.inputBytes ? ' · Kết quả không nhỏ hơn bản gốc.' : ''}` : undefined,
+        summary: result?.inputHadAudio === false ? 'Video nguồn đã không có âm thanh.' : result ? `${tool === 'compress' && reduction > 0 ? `Giảm ${reduction}% · ` : ''}${fileSize(result.inputBytes)} → ${fileSize(result.outputBytes)}${targeting ? ` · Mục tiêu ${fileSize(targetBytes)}` : ''}${tool === 'compress' && result.outputBytes >= result.inputBytes ? ' · Kết quả không nhỏ hơn bản gốc.' : ''}` : undefined,
         expiresAt: status.expiresAt,
         downloadLabel: 'Tải MP4',
         onDownload: () => void download(),
