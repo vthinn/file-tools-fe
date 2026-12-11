@@ -1,5 +1,8 @@
 'use client';
 
+import { captureIssue, readApiJson } from '../../i18n/api-errors';
+import type { Issue } from '../../i18n/api-errors';
+
 import { useLanguage } from '../../i18n/client';
 
 import { useEffect, useRef, useState } from 'react';
@@ -16,12 +19,6 @@ const labels = {
   failed: 'Không thể chuyển đổi tài liệu. Hãy kiểm tra định dạng, thiết lập in và số trang.',
   expired: 'Phiên chuyển đổi đã hết hạn. Chọn tệp để tạo phiên mới.',
 };
-
-async function readJson(response: Response) {
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? 'Không thể kết nối với dịch vụ chuyển đổi.');
-  return data;
-}
 
 function createToken() {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), (value) => value.toString(16).padStart(2, '0')).join('');
@@ -55,7 +52,7 @@ export default function WordTool({ format = 'docx' }: { format?: OfficeFormat })
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<WordStatus | null>(null);
   const [busy, setBusy] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<Issue>('');
   const pending = status?.state === 'queued' || status?.state === 'running';
   const locked = pending || Boolean(busy);
   const ready = status?.state === 'ready';
@@ -68,7 +65,7 @@ export default function WordTool({ format = 'docx' }: { format?: OfficeFormat })
     let timer: number;
     async function poll() {
       try {
-        const data: WordStatus = await readJson(await fetch(endpoint, {
+        const data: WordStatus = await readApiJson<WordStatus>(await fetch(endpoint, {
           headers: { 'X-Job-Token': token.current },
           cache: 'no-store',
           signal: controller.signal,
@@ -154,10 +151,10 @@ export default function WordTool({ format = 'docx' }: { format?: OfficeFormat })
         body: file,
       });
       if ([400, 408, 413, 422].includes(response.status)) token.current = '';
-      const { expiresAt } = await readJson(response);
+      const { expiresAt } = await readApiJson<{ expiresAt: number }>(response);
       setStatus({ state: 'queued', expiresAt });
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Không thể tải tài liệu lên.');
+      setError(captureIssue(failure, 'Không thể tải tài liệu lên.'));
     } finally {
       setBusy('');
     }
@@ -172,7 +169,7 @@ export default function WordTool({ format = 'docx' }: { format?: OfficeFormat })
         setStatus({ state: 'expired', expiresAt: status.expiresAt });
         return;
       }
-      if (!response.ok) await readJson(response);
+      if (!response.ok) await readApiJson(response);
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
       link.href = url;
@@ -182,7 +179,7 @@ export default function WordTool({ format = 'docx' }: { format?: OfficeFormat })
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Không thể tải kết quả.');
+      setError(captureIssue(failure, 'Không thể tải kết quả.'));
     } finally {
       setBusy('');
     }

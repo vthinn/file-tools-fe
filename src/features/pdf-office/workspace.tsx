@@ -3,6 +3,7 @@
 import { useLanguage } from '../../i18n/client';
 
 import { useEffect, useState } from 'react';
+import type { Issue } from '../../i18n/api-errors';
 import type { ReactNode } from 'react';
 import { ToolWorkspace } from '../../components/tool-workspace';
 import { SourcePreview } from '../ocr/source-preview';
@@ -11,6 +12,7 @@ type Status = {
   state: 'queued' | 'running' | 'ready' | 'failed' | 'expired';
   expiresAt: number;
   error?: string;
+  errorCode?: string;
 };
 
 export function PdfOfficeWorkspace({
@@ -23,7 +25,7 @@ export function PdfOfficeWorkspace({
   status?: Status;
   labels: Record<Status['state'], string>;
   busy: string;
-  error: string;
+  error: Issue;
   settings?: ReactNode;
   previewPage?: string;
   action: string;
@@ -38,7 +40,7 @@ export function PdfOfficeWorkspace({
   useEffect(() => setMounted(true), []);
   const locked = !!busy || status?.state === 'queued' || status?.state === 'running';
   const ready = status?.state === 'ready';
-  const progress = busy || (status && !ready ? status.error ?? labels[status.state] : '');
+  const progress = busy || (status && !ready ? status.error ? status : labels[status.state] : '');
   return <ToolWorkspace
     dropzone={{
       accept: '.pdf,application/pdf', inputLabel: m("Tệp PDF"), files: file ? [file.name] : [],

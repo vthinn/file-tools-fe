@@ -1,5 +1,8 @@
 'use client';
 
+import { captureIssue, readApiJson } from '../../i18n/api-errors';
+import type { Issue } from '../../i18n/api-errors';
+
 import { useLanguage } from '../../i18n/client';
 
 import { useEffect, useRef, useState } from 'react';
@@ -9,12 +12,6 @@ import { PdfOfficeWorkspace } from '../pdf-office/workspace';
 import { ensureJobSession } from '../job-runtime/session-client';
 import { MAX_XLSX_SOURCE_BYTES } from './contract';
 import type { XlsxStatus } from './contract';
-
-async function readJson<T>(response: Response): Promise<T> {
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? 'Không thể chuyển PDF sang Excel.');
-  return data;
-}
 
 const labels = {
   queued: 'Đang chờ xử lý…', running: 'Đang trích nội dung…', ready: 'Đã tạo Excel.',
@@ -28,7 +25,7 @@ export default function XlsxTool({ scan = false }: { scan?: boolean }) {
   const [file, setFile] = useState<File>();
   const [status, setStatus] = useState<XlsxStatus>();
   const [busy, setBusy] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<Issue>('');
   const token = useRef('');
   const pending = status?.state === 'queued' || status?.state === 'running';
   const expiresAt = status?.expiresAt;
@@ -41,7 +38,7 @@ export default function XlsxTool({ scan = false }: { scan?: boolean }) {
     const expiry = setTimeout(() => setStatus({ state: 'expired', expiresAt }), Math.max(0, expiresAt - Date.now()));
     async function poll() {
       try {
-        const next = await readJson<XlsxStatus>(await fetch(scan ? '/api/pdf-to-xlsx?mode=scan' : '/api/pdf-to-xlsx', {
+        const next = await readApiJson<XlsxStatus>(await fetch(scan ? '/api/pdf-to-xlsx?mode=scan' : '/api/pdf-to-xlsx', {
           headers: { 'X-Job-Token': token.current }, signal: controller.signal, cache: 'no-store',
         }));
         if (controller.signal.aborted) return;
@@ -66,11 +63,11 @@ export default function XlsxTool({ scan = false }: { scan?: boolean }) {
       await ensureJobSession();
       const query = new URLSearchParams({ pages });
       if (scan) { query.set('mode', 'scan'); query.set('language', language); }
-      const { expiresAt } = await readJson<{ expiresAt: number }>(await fetch('/api/pdf-to-xlsx?' + query, {
+      const { expiresAt } = await readApiJson<{ expiresAt: number }>(await fetch('/api/pdf-to-xlsx?' + query, {
         method: 'POST', body: file, headers: { 'X-Job-Token': token.current },
       }));
       setStatus({ state: 'queued', expiresAt });
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể gửi PDF.'); }
+    } catch (reason) { setError(captureIssue(reason, 'Không thể gửi PDF.')); }
     finally { setBusy(''); }
   }
 
@@ -78,14 +75,14 @@ export default function XlsxTool({ scan = false }: { scan?: boolean }) {
     setBusy('Đang chuẩn bị tệp…'); setError('');
     try {
       const response = await fetch(scan ? '/api/pdf-to-xlsx/result?mode=scan' : '/api/pdf-to-xlsx/result', { headers: { 'X-Job-Token': token.current } });
-      if (!response.ok) await readJson(response);
+      if (!response.ok) await readApiJson(response);
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
       link.href = url;
       link.download = 'pdf-sang-excel.xlsx';
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể tải XLSX.'); }
+    } catch (reason) { setError(captureIssue(reason, 'Không thể tải XLSX.')); }
     finally { setBusy(''); }
   }
 

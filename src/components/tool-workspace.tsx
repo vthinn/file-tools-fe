@@ -1,5 +1,7 @@
 'use client';
 
+import { translateIssue } from '../i18n/api-errors';
+import type { Issue } from '../i18n/api-errors';
 import { useLanguage } from '../i18n/client';
 
 import { useEffect, useRef, useState } from 'react';
@@ -60,7 +62,7 @@ export function ToolDropzone({ accept, hint, inputLabel, files, onFiles, disable
 }
 
 export type WorkspaceProgress = {
-  label: string;
+  label: Issue;
   working?: boolean;
   percent?: number;
   error?: boolean;
@@ -130,12 +132,12 @@ type ToolWorkspaceProps = {
   secondaryAction?: WorkspaceAction;
   progress?: WorkspaceProgress;
   result?: WorkspaceResult;
-  error?: string;
+  error?: Issue;
   note?: ReactNode;
 };
 
 export function ToolWorkspace({ dropzone, preview, settings, action, secondaryAction, progress, result, error, note }: ToolWorkspaceProps) {
-  const { t, m } = useLanguage();
+  const { t, m, locale } = useLanguage();
   const percent = progress?.percent;
   const hasPercent = typeof percent === 'number' && Number.isFinite(percent);
   const value = hasPercent ? Math.min(100, Math.max(0, Math.round(percent))) : undefined;
@@ -155,7 +157,7 @@ export function ToolWorkspace({ dropzone, preview, settings, action, secondaryAc
       {progress && <section className="workspace-progress" aria-label={t('Trạng thái xử lý', 'Job status')}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p role={progress.error ? 'alert' : 'status'} className={progress.error ? 'text-danger' : undefined}>
-            {m(progress.label)}
+            {typeof progress.label === 'string' ? m(progress.label) : translateIssue(locale, progress.label)}
           </p>
           {progress.onCancel && <button className="action secondary" type="button" disabled={progress.cancelDisabled}
             onClick={progress.onCancel}><X size={16} aria-hidden /> {t('Hủy job', 'Cancel job')}</button>}
@@ -165,7 +167,7 @@ export function ToolWorkspace({ dropzone, preview, settings, action, secondaryAc
           {hasPercent && <span>{value}%</span>}
         </div>}
       </section>}
-      {error && <p className="workspace-error" role="alert"><AlertCircle size={17} aria-hidden /> {m(error)}</p>}
+      {error && <p className="workspace-error" role="alert"><AlertCircle size={17} aria-hidden /> {typeof error === 'string' ? m(error) : translateIssue(locale, error)}</p>}
       {result ? <ResultCard {...result} /> : (
         <div className="workspace-action">
           <button type={'submit' in action ? 'submit' : 'button'} className="action" disabled={action.disabled}

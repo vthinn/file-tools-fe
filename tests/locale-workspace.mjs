@@ -70,3 +70,32 @@ test('locale preserves the running compression job and its downloadable result',
     assert.equal(tokens.size, 1);
   } finally { await browser.close(); }
 });
+
+test('legacy, unknown and unavailable invite errors follow the current language', async () => {
+  const browser = await launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
+    let reply = { error: 'Mã mời không hợp lệ, đã hết hạn hoặc đã hết lượt dùng.' };
+    await page.route('**/api/invite', route => reply
+      ? route.fulfill({ status: 403, json: reply })
+      : route.abort('failed'));
+    await page.goto(base + '/invite');
+    await page.getByLabel('Mã mời').fill('fixture');
+    await page.getByRole('button', { name: 'Vào bản beta' }).click();
+    await page.getByText(reply.error, { exact: true }).waitFor();
+    await change(page, 'English', 'en');
+    await page.getByText('The invite code is invalid, expired or has no uses left.', { exact: true }).waitFor();
+
+    reply = { error: 'Lỗi từ một phiên bản API mới.', errorCode: 'UNRECOGNIZED' };
+    await page.getByRole('button', { name: 'Enter beta' }).click();
+    await page.getByText('Could not complete the request. Try again.', { exact: true }).waitFor();
+    await change(page, 'Tiếng Việt', 'vi');
+    await page.getByText(reply.error, { exact: true }).waitFor();
+
+    reply = null;
+    await page.getByRole('button', { name: 'Vào bản beta' }).click();
+    await page.getByText('Không thể xác minh mã mời.', { exact: true }).waitFor();
+    await change(page, 'English', 'en');
+    await page.getByText('Could not verify the invite code.', { exact: true }).waitFor();
+  } finally { await browser.close(); }
+});

@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: await getLocale() === 'en' ? 'Enter beta invite code' : 'Nhập mã mời beta', robots: { index: false, follow: false } };
 }
 
-const tools = new Set(['/', ...toolGroups.map(group => group.href), '/pdf-to-xlsx', '/pdf-scan-to-xlsx', '/pdf-to-docx', '/pdf-to-pptx', '/ocr', '/pdf/merge', '/pdf/split', '/word-to-pdf', '/video/trim', '/video/compress', '/video/convert-mp4', '/video/merge', '/video/rotate', '/video/mute', '/video/reframe', '/video/extract-audio', ...Object.values(officeTools).map((tool) => tool.href), ...Object.keys({ ...imageTools, ...markTools, ...serverPdfTools }).map((tool) => `/pdf/${tool}`)]);
+const tools = new Set(['/', ...toolGroups.map(group => group.href), '/pdf-to-xlsx', '/pdf-scan-to-xlsx', '/pdf-to-docx', '/pdf-to-pptx', '/pdf-to-pptx?mode=editable', '/ocr', '/pdf/merge', '/pdf/split', '/word-to-pdf', '/video/trim', '/video/compress', '/video/convert-mp4', '/video/merge', '/video/rotate', '/video/mute', '/video/reframe', '/video/extract-audio', ...Object.values(officeTools).map((tool) => tool.href), ...Object.keys({ ...imageTools, ...markTools, ...serverPdfTools }).map((tool) => `/pdf/${tool}`)]);
 
 export default async function InvitePage({ searchParams }: {
   searchParams: Promise<{ next?: string }>;

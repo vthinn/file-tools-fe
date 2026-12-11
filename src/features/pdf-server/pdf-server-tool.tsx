@@ -1,5 +1,8 @@
 'use client';
 
+import { captureIssue, readApiJson } from '../../i18n/api-errors';
+import type { Issue } from '../../i18n/api-errors';
+
 import { useLanguage } from '../../i18n/client';
 
 import { useEffect, useRef, useState } from 'react';
@@ -17,12 +20,6 @@ const labels = {
   expired: 'Phiên xử lý đã hết hạn.',
 };
 
-async function readJson<T>(response: Response): Promise<T> {
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? 'Không thể xử lý PDF.');
-  return data;
-}
-
 export default function PdfServerTool({ operation, strongEnabled }: { operation: PdfOperation; strongEnabled: boolean }) {
   const { m, locale } = useLanguage();
   function formatSize(bytes: number) {
@@ -37,7 +34,7 @@ export default function PdfServerTool({ operation, strongEnabled }: { operation:
   const [transferred, setTransferred] = useState(false);
   const [status, setStatus] = useState<PdfStatus>();
   const [busy, setBusy] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<Issue>('');
   const token = useRef('');
   const [showPassword, setShowPassword] = useState(false);
   const [suggestLongerPassword, setSuggestLongerPassword] = useState(false);
@@ -53,7 +50,7 @@ export default function PdfServerTool({ operation, strongEnabled }: { operation:
     let timer: number;
     async function poll() {
       try {
-        const update = await readJson<PdfStatus>(await fetch('/api/pdf', {
+        const update = await readApiJson<PdfStatus>(await fetch('/api/pdf', {
           headers: { 'X-Job-Token': token.current }, signal: abort.signal, cache: 'no-store',
         }));
         if (abort.signal.aborted) return;
@@ -143,11 +140,11 @@ export default function PdfServerTool({ operation, strongEnabled }: { operation:
         method: 'POST', headers: { 'X-Job-Token': token.current }, body,
       });
       if ([400, 408, 413, 422].includes(response.status)) token.current = '';
-      const { expiresAt } = await readJson<{ expiresAt: number }>(response);
+      const { expiresAt } = await readApiJson<{ expiresAt: number }>(response);
       clearPasswordFields();
       setStatus({ state: 'queued', expiresAt });
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Không thể tải PDF lên.');
+      setError(captureIssue(reason, 'Không thể tải PDF lên.'));
     } finally {
       setBusy('');
     }
@@ -162,7 +159,7 @@ export default function PdfServerTool({ operation, strongEnabled }: { operation:
         setStatus({ state: 'expired', expiresAt: status.expiresAt });
         return;
       }
-      if (!response.ok) await readJson(response);
+      if (!response.ok) await readApiJson(response);
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
       link.href = url;
@@ -172,7 +169,7 @@ export default function PdfServerTool({ operation, strongEnabled }: { operation:
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Không thể tải PDF.');
+      setError(captureIssue(reason, 'Không thể tải PDF.'));
     } finally {
       setBusy('');
     }
@@ -186,7 +183,7 @@ export default function PdfServerTool({ operation, strongEnabled }: { operation:
     ? m(`Trước ${formatSize(sizes.inputBytes)} · Sau ${formatSize(sizes.outputBytes)}`) +
       (sizes.outputBytes === sizes.inputBytes ? m(' · Đã giữ bản gốc vì dung lượng tối ưu không nhỏ hơn.') : '')
     : undefined;
-  const progressLabel = busy || (status && !ready ? status.error ?? labels[status.state] : '');
+  const progressLabel = busy || (status && !ready ? status.error ? status : labels[status.state] : '');
 
   return (
     <form method="post" onSubmit={(event) => { event.preventDefault(); void submit(); }}>

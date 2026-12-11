@@ -1,5 +1,8 @@
 'use client';
 
+import { captureIssue, readApiJson } from '../../i18n/api-errors';
+import type { Issue } from '../../i18n/api-errors';
+
 import { useLanguage } from '../../i18n/client';
 
 import { useEffect, useRef, useState } from 'react';
@@ -7,12 +10,6 @@ import { PdfOfficeWorkspace } from '../pdf-office/workspace';
 import { ensureJobSession } from '../job-runtime/session-client';
 import { MAX_DOCX_SOURCE_BYTES } from './contract';
 import type { DocxStatus } from './contract';
-
-async function readJson<T>(response: Response): Promise<T> {
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? 'Không thể chuyển PDF sang Word.');
-  return data;
-}
 
 const labels = {
   queued: 'Đang chờ xử lý…', running: 'Đang trích nội dung…', ready: 'Đã tạo Word.',
@@ -24,7 +21,7 @@ export default function DocxTool() {
   const [file, setFile] = useState<File>();
   const [status, setStatus] = useState<DocxStatus>();
   const [busy, setBusy] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<Issue>('');
   const token = useRef('');
   const pending = status?.state === 'queued' || status?.state === 'running';
   const expiresAt = status?.expiresAt;
@@ -37,7 +34,7 @@ export default function DocxTool() {
     const expiry = setTimeout(() => setStatus({ state: 'expired', expiresAt }), Math.max(0, expiresAt - Date.now()));
     async function poll() {
       try {
-        const next = await readJson<DocxStatus>(await fetch('/api/pdf-to-docx', {
+        const next = await readApiJson<DocxStatus>(await fetch('/api/pdf-to-docx', {
           headers: { 'X-Job-Token': token.current }, signal: controller.signal, cache: 'no-store',
         }));
         if (controller.signal.aborted) return;
@@ -60,11 +57,11 @@ export default function DocxTool() {
     token.current = Array.from(crypto.getRandomValues(new Uint8Array(32)), value => value.toString(16).padStart(2, '0')).join('');
     try {
       await ensureJobSession();
-      const { expiresAt } = await readJson<{ expiresAt: number }>(await fetch('/api/pdf-to-docx', {
+      const { expiresAt } = await readApiJson<{ expiresAt: number }>(await fetch('/api/pdf-to-docx', {
         method: 'POST', body: file, headers: { 'X-Job-Token': token.current },
       }));
       setStatus({ state: 'queued', expiresAt });
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể gửi PDF.'); }
+    } catch (reason) { setError(captureIssue(reason, 'Không thể gửi PDF.')); }
     finally { setBusy(''); }
   }
 
@@ -72,14 +69,14 @@ export default function DocxTool() {
     setBusy('Đang chuẩn bị tệp…'); setError('');
     try {
       const response = await fetch('/api/pdf-to-docx/result', { headers: { 'X-Job-Token': token.current } });
-      if (!response.ok) await readJson(response);
+      if (!response.ok) await readApiJson(response);
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
       link.href = url;
       link.download = 'pdf-sang-word.docx';
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể tải DOCX.'); }
+    } catch (reason) { setError(captureIssue(reason, 'Không thể tải DOCX.')); }
     finally { setBusy(''); }
   }
 

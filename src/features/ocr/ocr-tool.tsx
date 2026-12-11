@@ -1,5 +1,8 @@
 'use client';
 
+import { captureIssue, readApiJson } from '../../i18n/api-errors';
+import type { Issue } from '../../i18n/api-errors';
+
 import { useLanguage } from '../../i18n/client';
 
 import { useEffect, useRef, useState } from 'react';
@@ -9,19 +12,13 @@ import { ensureJobSession } from '../job-runtime/session-client';
 import { MAX_OCR_BYTES, OCR_NAMES } from './contract';
 import type { OcrLanguage, OcrStatus } from './contract';
 
-async function responseJson<T>(response: Response): Promise<T> {
-  const value = await response.json();
-  if (!response.ok) throw new Error(value.error ?? 'Không thể xử lý OCR.');
-  return value;
-}
-
 export default function OcrTool() {
   const { m, t } = useLanguage();
   const [file, setFile] = useState<File>();
   const [language, setLanguage] = useState<OcrLanguage>('vie');
   const [status, setStatus] = useState<OcrStatus>();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<Issue>('');
   const token = useRef('');
   const pdf = !!file && /\.pdf$/i.test(file.name);
   const pending = status?.state === 'queued' || status?.state === 'running';
@@ -34,7 +31,7 @@ export default function OcrTool() {
       Math.max(0, status.expiresAt - Date.now()));
     async function poll() {
       try {
-        const next = await responseJson<OcrStatus>(await fetch('/api/ocr', {
+        const next = await readApiJson<OcrStatus>(await fetch('/api/ocr', {
           headers: { 'X-Job-Token': token.current }, signal: controller.signal, cache: 'no-store',
         }));
         if (controller.signal.aborted) return;
@@ -56,21 +53,21 @@ export default function OcrTool() {
     try {
       await ensureJobSession();
       const params = new URLSearchParams({ kind: pdf ? 'pdf' : 'image', language });
-      const value = await responseJson<{ expiresAt: number }>(await fetch('/api/ocr?' + params, {
+      const value = await readApiJson<{ expiresAt: number }>(await fetch('/api/ocr?' + params, {
         method: 'POST', body: file, headers: { 'X-Job-Token': id },
       }));
       setStatus({ ...value, state: 'queued' });
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể gửi tệp.'); }
+    } catch (reason) { setError(captureIssue(reason, 'Không thể gửi tệp.')); }
     finally { setBusy(false); }
   }
 
   async function cancel() {
     setBusy(true);
     try {
-      setStatus(await responseJson<OcrStatus>(await fetch('/api/ocr', {
+      setStatus(await readApiJson<OcrStatus>(await fetch('/api/ocr', {
         method: 'DELETE', headers: { 'X-Job-Token': token.current },
       })));
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể hủy OCR.'); }
+    } catch (reason) { setError(captureIssue(reason, 'Không thể hủy OCR.')); }
     finally { setBusy(false); }
   }
 
@@ -78,14 +75,14 @@ export default function OcrTool() {
     setBusy(true); setError('');
     try {
       const result = await fetch('/api/ocr/result?format=' + format, { headers: { 'X-Job-Token': token.current } });
-      if (!result.ok) await responseJson(result);
+      if (!result.ok) await readApiJson(result);
       const url = URL.createObjectURL(await result.blob());
       const link = document.createElement('a');
       link.href = url;
       link.download = OCR_NAMES[format];
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể tải kết quả.'); }
+    } catch (reason) { setError(captureIssue(reason, 'Không thể tải kết quả.')); }
     finally { setBusy(false); }
   }
 
@@ -118,7 +115,7 @@ export default function OcrTool() {
     }} />}
     action={{ label: m("Nhận dạng"), disabled: !file || locked, onClick: () => void start() }}
     progress={busy || (status && !ready) ? {
-      label: busy && !pending ? (ready ? m("Đang chuẩn bị tải…") : m("Đang gửi tệp…")) : (status ? status.error ?? labels[status.state] : ""),
+      label: busy && !pending ? (ready ? m("Đang chuẩn bị tải…") : m("Đang gửi tệp…")) : (status ? (status.error ? status : labels[status.state]) : ""),
       working: locked, percent: status?.progress, error: status?.state === 'failed' || status?.state === 'expired',
       onCancel: pending ? () => void cancel() : undefined, cancelDisabled: busy,
     } : undefined}

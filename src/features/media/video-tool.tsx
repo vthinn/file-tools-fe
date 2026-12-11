@@ -1,5 +1,8 @@
 'use client';
 
+import { captureIssue, readApiJson } from '../../i18n/api-errors';
+import type { Issue } from '../../i18n/api-errors';
+
 import { englishTools } from '../../i18n/catalog';
 import { useLanguage } from '../../i18n/client';
 
@@ -40,27 +43,6 @@ function localizedSize(bytes: number, sizes: Intl.NumberFormat) {
   return bytes >= 1_000_000
     ? `${sizes.format(bytes / 1_000_000)} MB`
     : `${sizes.format(bytes / 1000)} KB`;
-}
-
-class VideoRequestError extends Error {
-  constructor(message: string, readonly english?: string) {
-    super(message);
-  }
-}
-
-async function requestJson<T>(response: Response): Promise<T> {
-  const data = await response.json();
-  if (!response.ok) {
-    const { limit, limitMB } = data.errorParams ?? {};
-    const messages: Record<string, string> = {
-      QUOTA_ACTIVE_LIMIT: `This session already has ${limit ?? 2} active jobs. Wait for one to finish.`,
-      QUOTA_HOURLY_LIMIT: `This session has reached its limit of ${limit ?? 12} uploads per hour.`,
-      VIDEO_TOO_LARGE: `Video exceeds the ${limitMB ?? 250} MB limit.`,
-    };
-    throw new VideoRequestError(data.error ?? 'Không thể kết nối với dịch vụ video.',
-      messages[data.errorCode]);
-  }
-  return data;
 }
 
 function createToken() {
@@ -105,7 +87,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
   const [targetMB, setTargetMB] = useState('10');
   const [status, setStatus] = useState<VideoStatus | null>(null);
   const [busy, setBusy] = useState('');
-  const [error, setError] = useState<string | VideoRequestError>('');
+  const [error, setError] = useState<Issue>('');
   const pending = status?.state === 'queued' || status?.state === 'running';
   const locked = pending || Boolean(busy);
   const targeting = tool === 'compress' && preset === 'target';
@@ -136,7 +118,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
     let timer: number;
     async function poll() {
       try {
-        const result = await requestJson<VideoStatus>(await fetch('/api/video', {
+        const result = await readApiJson<VideoStatus>(await fetch('/api/video', {
           headers: { 'X-Job-Token': token.current }, signal: controller.signal, cache: 'no-store',
         }));
         if (controller.signal.aborted) return;
@@ -298,10 +280,10 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
         body,
       });
       if ([400, 408, 413, 422].includes(response.status)) token.current = '';
-      const { expiresAt } = await requestJson<{ expiresAt: number }>(response);
+      const { expiresAt } = await readApiJson<{ expiresAt: number }>(response);
       setStatus({ state: 'queued', expiresAt });
     } catch (reason) {
-      setError(reason instanceof VideoRequestError ? reason : reason instanceof Error ? reason.message : 'Không thể tải video lên.');
+      setError(captureIssue(reason, 'Không thể tải video lên.'));
     } finally {
       setBusy('');
     }
@@ -310,12 +292,12 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
   async function cancel() {
     setBusy('Đang hủy…');
     try {
-      const result = await requestJson<VideoStatus>(await fetch('/api/video', {
+      const result = await readApiJson<VideoStatus>(await fetch('/api/video', {
         method: 'DELETE', headers: { 'X-Job-Token': token.current },
       }));
       setStatus(result);
     } catch (reason) {
-      setError(reason instanceof VideoRequestError ? reason : reason instanceof Error ? reason.message : 'Không thể hủy job.');
+      setError(captureIssue(reason, 'Không thể hủy job.'));
     } finally { setBusy(''); }
   }
 
@@ -324,7 +306,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
     setError('');
     try {
       const response = await fetch('/api/video/result', { headers: { 'X-Job-Token': token.current } });
-      if (!response.ok) await requestJson(response);
+      if (!response.ok) await readApiJson(response);
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
       link.download = tool === 'extract-audio' ? audioOutputs[audioFormat].filename : {
@@ -337,7 +319,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
     } catch (reason) {
-      setError(reason instanceof VideoRequestError ? reason : reason instanceof Error ? reason.message : 'Không thể tải kết quả.');
+      setError(captureIssue(reason, 'Không thể tải kết quả.'));
     } finally { setBusy(''); }
   }
 
@@ -594,7 +576,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
         onClick: () => void submit(),
       }}
       progress={busy || (status && status.state !== 'ready') ? {
-        label: busy ? t(busy, englishVideoMessages[busy] ?? busy) : status?.error || (status ? t(labels[status.state], englishJobStates[status.state]) : ''),
+        label: busy ? t(busy, englishVideoMessages[busy] ?? busy) : status?.error ? status : (status ? t(labels[status.state], englishJobStates[status.state]) : ''),
         working: pending || Boolean(busy),
         percent: status?.state === 'running' ? status.progress : undefined,
         error: !busy && status?.state === 'failed',
@@ -610,7 +592,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
         onReset: () => { resetJob(); setClips([]); setClipDurations(new Map()); setFile(null); setDegrees(0); setSourceSize(null); setMutePreview(true); setPlaying(false); setDuration(0); setStart('0'); setEnd(''); },
         disabled: Boolean(busy),
       } : undefined}
-      error={error instanceof VideoRequestError ? t(error.message, error.english ?? m(error.message)) : error}
+      error={error}
       note={t(`Video được tải lên để xử lý. ${sessionHint}`, 'Video is uploaded for processing. Each session supports two active jobs and 12 uploads per hour.')}
     />
   );

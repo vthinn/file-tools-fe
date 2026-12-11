@@ -1,6 +1,10 @@
 import type { Locale } from './locale';
 
 const englishMessages: Record<string, string> = {
+  "Mã mời không hợp lệ, đã hết hạn hoặc đã hết lượt dùng.": "The invite code is invalid, expired or has no uses left.",
+  "Không thể xác minh mã mời.": "Could not verify the invite code.",
+  "Video chưa sẵn sàng để tải.": "The video is not ready to download.",
+  "PDF chưa sẵn sàng.": "The PDF is not ready yet.",
   "Tệp vượt giới hạn 30 MB.": "The file exceeds 30 MB.",
   "PDF vượt quá 30 MB.": "The PDF exceeds 30 MB.",
   "Tệp vượt quá 20 MB.": "The file exceeds 20 MB.",
