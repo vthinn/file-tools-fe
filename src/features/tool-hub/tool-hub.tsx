@@ -9,6 +9,7 @@ import { QuotaCard } from './quota';
 
 const RECENT = 'xuong-tep:recent-tools';
 const PAGE = 9;
+const showAllTools = process.env.NODE_ENV === 'development';
 const labels = Object.fromEntries(categories.map(category => [category.id, category.label]));
 const indexed = catalog.map(tool => ({
   tool, key: searchKey([tool.title, tool.description, tool.keywords, labels[tool.category]].filter(Boolean).join(' ')),
@@ -80,6 +81,7 @@ export function ToolHub({ group }: { group?: ToolGroup } = {}) {
   const showFilters = !group || group.categories.length > 1;
   const matches = available.filter(({ tool, key }) =>
     (category === 'all' || tool.category === category) && tokens.every(word => key.includes(word)));
+  const visible = showAllTools ? matches : matches.slice(0, limit);
   const recentlyUsed = recent.flatMap(href => available.filter(({ tool }) => tool.href === href).map(({ tool }) => tool));
   const showRecent = !group && recentlyUsed.length > 0 && tokens.length === 0 && category === 'all';
 
@@ -132,9 +134,9 @@ export function ToolHub({ group }: { group?: ToolGroup } = {}) {
             }}>Xóa bộ lọc</button>
           </div>
         ) : <div className="hub-grid">
-          {matches.slice(0, limit).map(({ tool }) => <Card key={tool.href} tool={tool} onVisit={remember} />)}
+          {visible.map(({ tool }) => <Card key={tool.href} tool={tool} onVisit={remember} />)}
         </div>}
-        {matches.length > limit && (
+        {!showAllTools && matches.length > limit && (
           <button className="action secondary hub-more" type="button" onClick={() => setLimit(value => value + PAGE)}>
             Hiện thêm {Math.min(PAGE, matches.length - limit)} công cụ <ChevronDown size={17} aria-hidden />
           </button>
