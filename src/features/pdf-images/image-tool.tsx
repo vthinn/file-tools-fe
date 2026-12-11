@@ -1,5 +1,7 @@
 'use client';
 
+import { useLanguage } from '../../i18n/client';
+
 import { ArrowDown, ArrowUp, GripVertical, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ToolWorkspace } from '../../components/tool-workspace';
@@ -30,6 +32,7 @@ function ImageThumbnail({ entry }: { entry: ImageEntry }) {
 }
 
 function PdfPagePreview({ file, range, format, quality }: { file: File; range: string; format: Format; quality: string }) {
+  const { m } = useLanguage();
   const [preview, setPreview] = useState<Blob>();
   const [error, setError] = useState('');
   const url = useObjectUrl(preview);
@@ -49,13 +52,14 @@ function PdfPagePreview({ file, range, format, quality }: { file: File; range: s
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [file, range, format, quality]);
 
-  if (error) return <p role="status" className="text-sm text-danger">{error}</p>;
-  if (!url) return <p role="status" className="text-sm text-muted">Đang dựng trang xem trước…</p>;
-  return <img src={url} alt="Xem trước trang đầu tiên trong vùng chọn"
+  if (error) return <p role="status" className="text-sm text-danger">{m(error)}</p>;
+  if (!url) return <p role="status" className="text-sm text-muted">{m("Đang dựng trang xem trước…")}</p>;
+  return <img src={url} alt={m("Xem trước trang đầu tiên trong vùng chọn")}
     className="mx-auto max-h-96 max-w-full rounded border border-line bg-white object-contain" />;
 }
 
 export default function ImageConversionTool({ tool }: { tool: ImageTool }) {
+  const { m, t } = useLanguage();
   const info = imageTools[tool];
   const exporting = info.direction === 'export';
   const [mounted, setMounted] = useState(false);
@@ -157,15 +161,15 @@ export default function ImageConversionTool({ tool }: { tool: ImageTool }) {
       <ToolWorkspace
         dropzone={{
           accept: exporting ? '.pdf,application/pdf' : info.format === 'jpg' ? '.jpg,.jpeg,image/jpeg' : '.png,image/png',
-          inputLabel: exporting ? 'Tệp PDF' : 'Tệp ảnh',
-          files: pdf ? [pdf.file.name] : images.length ? [`${images.length} ảnh đã chọn`] : [],
+          inputLabel: exporting ? m("Tệp PDF") : m("Tệp ảnh"),
+          files: pdf ? [pdf.file.name] : images.length ? [t(`${images.length} ảnh đã chọn`, `${images.length} images selected`)] : [],
           onFiles: choose, multiple: !exporting, disabled: !mounted || !!busy,
-          replaceLabel: exporting ? 'Đổi PDF' : 'Đổi ảnh',
-          hint: `Kéo thả ${exporting ? 'một PDF' : `tối đa 10 ảnh ${format}`}. Tổng tối đa 30 MB.`,
+          replaceLabel: exporting ? m("Đổi PDF") : m("Đổi ảnh"),
+          hint: t(`Kéo thả ${exporting ? 'một PDF' : `tối đa 10 ảnh ${format}`}. Tổng tối đa 30 MB.`, `Drop ${exporting ? 'one PDF' : `up to 10 ${format} images`}. Limit: 30 MB total.`),
         }}
         preview={pdf ? <PdfPagePreview key={`${pdf.id}:${range}:${quality}`} file={pdf.file} range={range} format={info.format} quality={quality} /> : <>
-          <p className="mb-3 text-sm text-muted">Kéo ảnh hoặc dùng nút lên/xuống để đổi thứ tự trang PDF.</p>
-          <ol className="grid gap-2" aria-label="Thứ tự ảnh trong PDF">
+          <p className="mb-3 text-sm text-muted">{m("Kéo ảnh hoặc dùng nút lên/xuống để đổi thứ tự trang PDF.")}</p>
+          <ol className="grid gap-2" aria-label={m("Thứ tự ảnh trong PDF")}>
             {images.map((entry, index) => (
               <li key={entry.id} draggable={!busy && images.length > 1} data-drop-target={dragOver === entry.id}
                 className="pdf-file-row flex flex-wrap items-center gap-2 rounded-lg border border-line p-2"
@@ -192,14 +196,14 @@ export default function ImageConversionTool({ tool }: { tool: ImageTool }) {
                 <ImageThumbnail entry={entry} />
                 <div className="min-w-0 flex-1 break-all">
                   <span className="font-semibold">{entry.file.name}</span>
-                  <p className="text-sm text-muted">Trang {index + 1}</p>
+                  <p className="text-sm text-muted">{m("Trang")}{' '}{index + 1}</p>
                 </div>
                 <div className="flex">
                   <button className="icon-button" type="button" disabled={!!busy || index === 0}
-                    aria-label={`Đưa ${entry.file.name} lên`} onClick={() => move(index, index - 1)}><ArrowUp size={17} aria-hidden /></button>
+                    aria-label={t(`Đưa ${entry.file.name} lên`, `Move ${entry.file.name} up`)} onClick={() => move(index, index - 1)}><ArrowUp size={17} aria-hidden /></button>
                   <button className="icon-button" type="button" disabled={!!busy || index === images.length - 1}
-                    aria-label={`Đưa ${entry.file.name} xuống`} onClick={() => move(index, index + 1)}><ArrowDown size={17} aria-hidden /></button>
-                  <button className="icon-button" type="button" disabled={!!busy} aria-label={`Bỏ ${entry.file.name}`}
+                    aria-label={t(`Đưa ${entry.file.name} xuống`, `Move ${entry.file.name} down`)} onClick={() => move(index, index + 1)}><ArrowDown size={17} aria-hidden /></button>
+                  <button className="icon-button" type="button" disabled={!!busy} aria-label={t(`Bỏ ${entry.file.name}`, `Remove ${entry.file.name}`)}
                     onClick={() => {
                       setImages(images.filter(image => image.id !== entry.id));
                       clearResult();
@@ -209,49 +213,43 @@ export default function ImageConversionTool({ tool }: { tool: ImageTool }) {
               </li>
             ))}
           </ol>
-          <span className="sr-only" role="status">{announcement}</span>
+          <span className="sr-only" role="status">{m(announcement)}</span>
         </>}
         settings={exporting ? (
           <fieldset disabled={!!busy} className="grid gap-4">
-            <label className="conversion-field">Trang cần xuất
-              <input value={range} placeholder="Ví dụ 2-5" onChange={event => { setRange(event.target.value); clearResult(); }} />
+            <label className="conversion-field">{m("Trang cần xuất")}<input value={range} placeholder={m("Ví dụ 2-5")} onChange={event => { setRange(event.target.value); clearResult(); }} />
             </label>
-            <label className="conversion-field">Độ phân giải
-              <select value={dpi} onChange={event => { setDpi(event.target.value); clearResult(); }}>
+            <label className="conversion-field">{m("Độ phân giải")}<select value={dpi} onChange={event => { setDpi(event.target.value); clearResult(); }}>
                 <option value="150">150 DPI</option><option value="200">200 DPI</option><option value="300">300 DPI</option>
               </select>
             </label>
-            {info.format === 'jpg' && <label className="conversion-field">Chất lượng JPG
-              <select value={quality} onChange={event => { setQuality(event.target.value); clearResult(); }}>
+            {info.format === 'jpg' && <label className="conversion-field">{m("Chất lượng JPG")}<select value={quality} onChange={event => { setQuality(event.target.value); clearResult(); }}>
                 <option value="0.7">70%</option><option value="0.85">85%</option><option value="0.95">95%</option>
               </select>
             </label>}
           </fieldset>
         ) : (
           <fieldset disabled={!!busy} className="grid gap-4">
-            <label className="conversion-field">Khổ giấy
-              <select value={paper} onChange={event => { setPaper(event.target.value); clearResult(); }}>
-                <option value="a4">A4</option><option value="image">Theo kích thước ảnh</option>
+            <label className="conversion-field">{m("Khổ giấy")}<select value={paper} onChange={event => { setPaper(event.target.value); clearResult(); }}>
+                <option value="a4">A4</option><option value="image">{m("Theo kích thước ảnh")}</option>
               </select>
             </label>
-            <label className="conversion-field">Hướng giấy
-              <select disabled={paper === 'image'} value={orientation}
+            <label className="conversion-field">{m("Hướng giấy")}<select disabled={paper === 'image'} value={orientation}
                 onChange={event => { setOrientation(event.target.value); clearResult(); }}>
-                <option value="auto">Theo hướng ảnh</option><option value="portrait">Dọc</option><option value="landscape">Ngang</option>
+                <option value="auto">{m("Theo hướng ảnh")}</option><option value="portrait">{m("Dọc")}</option><option value="landscape">{m("Ngang")}</option>
               </select>
             </label>
-            <label className="conversion-field">Lề (pt)
-              <input type="number" min="0" max="100" value={margin}
+            <label className="conversion-field">{m("Lề (pt)")}<input type="number" min="0" max="100" value={margin}
                 onChange={event => { setMargin(event.target.value); clearResult(); }} />
             </label>
           </fieldset>
         )}
-        action={{ label: exporting ? `Xuất ${format}` : 'Tạo PDF', disabled: !hasFiles || !!busy, submit: true }}
+        action={{ label: exporting ? t(`Xuất ${format}`, `Export ${format}`) : m("Tạo PDF"), disabled: !hasFiles || !!busy, submit: true }}
         progress={busy ? { label: busy, working: true } : undefined}
         result={result && resultUrl ? {
-          title: 'Kết quả đã sẵn sàng.',
+          title: m("Kết quả đã sẵn sàng."),
           summary: result.name,
-          downloadLabel: 'Tải kết quả',
+          downloadLabel: m("Tải kết quả"),
           downloadLink: { href: resultUrl, name: result.name },
           onReset: () => {
             setPdf(undefined);
@@ -263,8 +261,8 @@ export default function ImageConversionTool({ tool }: { tool: ImageTool }) {
         } : undefined}
         error={error}
         note={exporting
-          ? 'Chọn một trang hoặc một khoảng liên tục. Xuất nhiều trang sẽ tải một tệp ZIP. Xử lý trên thiết bị.'
-          : 'Mỗi ảnh tạo thành một trang PDF. Xử lý trên thiết bị.'}
+          ? m("Chọn một trang hoặc một khoảng liên tục. Xuất nhiều trang sẽ tải một tệp ZIP. Xử lý trên thiết bị.")
+          : m("Mỗi ảnh tạo thành một trang PDF. Xử lý trên thiết bị.")}
       />
     </form>
   );

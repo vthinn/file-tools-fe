@@ -47,7 +47,7 @@ function runInWorker(request: Request): Promise<Response> {
 }
 
 export default function PdfTool({ tool }: { tool: Tool }) {
-  const { t } = useLanguage();
+  const { t, m } = useLanguage();
   const [entries, setEntries] = useState<Entry[]>([]);
   const [range, setRange] = useState('1');
   const [busy, setBusy] = useState('');
@@ -138,12 +138,12 @@ export default function PdfTool({ tool }: { tool: Tool }) {
     <ToolWorkspace
       dropzone={{
         accept: '.pdf,application/pdf', disabled: !!busy, multiple: merge,
-        replaceLabel: merge ? t('Thêm PDF', 'Add PDF') : 'Đổi PDF',
+        replaceLabel: merge ? t('Thêm PDF', 'Add PDF') : m("Đổi PDF"),
         files: entries.map(({ file }) => file.name),
         hint: merge
           ? t(`Kéo thả từ 2 đến ${MAX_FILES} tệp PDF. Tổng tối đa 30 MB và 100 trang.`,
               `Drop 2–${MAX_FILES} PDFs. Combined limit: 30 MB and 100 pages.`)
-          : 'Kéo thả một tệp PDF. Tổng tối đa 30 MB và 100 trang.',
+          : m("Kéo thả một tệp PDF. Tổng tối đa 30 MB và 100 trang."),
         onFiles: files => void select(files),
       }}
       preview={<>
@@ -186,19 +186,16 @@ export default function PdfTool({ tool }: { tool: Tool }) {
             </li>
           ))}
         </ol>
-        <span className="sr-only" role="status">{announcement}</span>
+        <span className="sr-only" role="status">{m(announcement)}</span>
       </>}
       settings={merge ? <p className="text-sm text-muted">{total} {t('trang. Kéo tệp để đổi thứ tự hoặc dùng nút lên và xuống.', 'pages. Drag files or use the arrow buttons to reorder.')}</p> :
-        <label className="conversion-field">Trang cần tách
-          <input value={range} disabled={!!busy} aria-describedby="split-help" onChange={event => {
+        <label className="conversion-field">{m("Trang cần tách")}<input value={range} disabled={!!busy} aria-describedby="split-help" onChange={event => {
             setRange(event.target.value); setResult(null); setError('');
           }} />
-          <span id="split-help" className="text-sm font-normal text-muted">
-            Ví dụ 1-3, 5, 8-10. Kết quả giữ thứ tự đã nhập và chỉ lấy một lần mỗi trang.
-          </span>
+          <span id="split-help" className="text-sm font-normal text-muted">{m("Ví dụ 1-3, 5, 8-10. Kết quả giữ thứ tự đã nhập và chỉ lấy một lần mỗi trang.")}</span>
         </label>}
       action={{ label: merge ? t(tools[tool].title, 'Merge PDF') : tools[tool].title, disabled: !ready || !!busy, onClick: () => void exportPdf() }}
-      progress={busy ? { label: busy === 'Đang kiểm tra tệp…' ? t(busy, 'Checking files…') : t(busy, 'Creating PDF…'), working: true } : undefined}
+      progress={busy ? { label: busy === m("Đang kiểm tra tệp…") ? t(busy, 'Checking files…') : t(busy, 'Creating PDF…'), working: true } : undefined}
       result={result && download ? {
         title: t('PDF đã sẵn sàng.', 'Your PDF is ready.'),
         summary: `${result.pages} ${t('trang', 'pages')}`,

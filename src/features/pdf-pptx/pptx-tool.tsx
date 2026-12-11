@@ -1,5 +1,7 @@
 'use client';
 
+import { useLanguage } from '../../i18n/client';
+
 import { useEffect, useRef, useState } from 'react';
 import { PdfOfficeWorkspace } from '../pdf-office/workspace';
 import { ensureJobSession } from '../job-runtime/session-client';
@@ -18,6 +20,7 @@ const labels = {
 };
 
 export default function PptxTool({ editableEnabled, initialMode = 'image' }: { editableEnabled: boolean; initialMode?: 'image' | 'editable' }) {
+  const { m } = useLanguage();
   const [mode, setMode] = useState<'image' | 'editable'>(editableEnabled ? initialMode : 'image');
   const [file, setFile] = useState<File>();
   const [layout, setLayout] = useState<PptxLayout>('wide');
@@ -89,28 +92,26 @@ export default function PptxTool({ editableEnabled, initialMode = 'image' }: { e
     }}
     status={status} labels={labels} busy={busy} error={error}
     settings={<div className="grid gap-4">
-      {editableEnabled && <label className="conversion-field">Chế độ chuyển đổi
-        <select value={mode} disabled={!!busy || pending} onChange={event => {
+      {editableEnabled && <label className="conversion-field">{m("Chế độ chuyển đổi")}<select value={mode} disabled={!!busy || pending} onChange={event => {
           setMode(event.target.value === 'editable' ? 'editable' : 'image');
           setStatus(undefined);
           setError('');
         }}>
-          <option value="image">Giữ bố cục bằng ảnh</option>
-          <option value="editable">Chỉnh sửa đối tượng (thử nghiệm)</option>
+          <option value="image">{m("Giữ bố cục bằng ảnh")}</option>
+          <option value="editable">{m("Chỉnh sửa đối tượng (thử nghiệm)")}</option>
         </select>
       </label>}
-      <label className="conversion-field">Khổ slide
-        <select value={layout} disabled={!!busy || pending} onChange={event => {
+      <label className="conversion-field">{m("Khổ slide")}<select value={layout} disabled={!!busy || pending} onChange={event => {
           if (isPptxLayout(event.target.value)) { setLayout(event.target.value); setStatus(undefined); }
         }}>
-          {Object.entries(PPTX_LAYOUTS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          {Object.entries(PPTX_LAYOUTS).map(([id, label]) => <option key={id} value={id}>{m(label)}</option>)}
         </select>
       </label>
     </div>}
-    action="Tạo PowerPoint" submit={submit} downloadLabel="Tải PPTX" download={download}
+    action={m("Tạo PowerPoint")} submit={submit} downloadLabel={m("Tải PPTX")} download={download}
     summary={ready ? `${status.slides} slide` : undefined}
     note={mode === 'editable'
-      ? 'PDF được gửi lên máy chủ. Tối đa 30 MB và 15 trang có lớp chữ. Font, hình vẽ và các lớp chồng nhau có thể thay đổi.'
-      : 'PDF được gửi lên máy chủ. Tối đa 30 MB và 30 trang. Mỗi trang là một ảnh trên slide.'}
+      ? m("PDF được gửi lên máy chủ. Tối đa 30 MB và 15 trang có lớp chữ. Font, hình vẽ và các lớp chồng nhau có thể thay đổi.")
+      : m("PDF được gửi lên máy chủ. Tối đa 30 MB và 30 trang. Mỗi trang là một ảnh trên slide.")}
   />;
 }

@@ -1,5 +1,7 @@
 'use client';
 
+import { useLanguage } from '../../i18n/client';
+
 import { useEffect, useRef, useState } from 'react';
 import { ToolWorkspace } from '../../components/tool-workspace';
 import { ensureJobSession, sessionHint } from '../job-runtime/session-client';
@@ -21,11 +23,14 @@ async function readJson<T>(response: Response): Promise<T> {
   return data;
 }
 
-function formatSize(bytes: number) {
-  return bytes < 1_000_000 ? (bytes / 1_000).toFixed(1) + ' KB' : (bytes / 1_000_000).toFixed(2) + ' MB';
-}
-
 export default function PdfServerTool({ operation, strongEnabled }: { operation: PdfOperation; strongEnabled: boolean }) {
+  const { m, locale } = useLanguage();
+  function formatSize(bytes: number) {
+    const small = bytes < 1_000_000;
+    const decimals = small ? 1 : 2;
+    const number = new Intl.NumberFormat(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    return `${number.format(bytes / (small ? 1_000 : 1_000_000))} ${small ? 'KB' : 'MB'}`;
+  }
   const [mounted, setMounted] = useState(false);
   const [preset, setPreset] = useState<PdfCompressionPreset>('quality');
   const [file, setFile] = useState<File>();
@@ -178,8 +183,8 @@ export default function PdfServerTool({ operation, strongEnabled }: { operation:
   const ready = status?.state === 'ready';
   const sizes = compression && status?.result;
   const summary = sizes
-    ? `Trước ${formatSize(sizes.inputBytes)} · Sau ${formatSize(sizes.outputBytes)}` +
-      (sizes.outputBytes === sizes.inputBytes ? ' · Đã giữ bản gốc vì dung lượng tối ưu không nhỏ hơn.' : '')
+    ? m(`Trước ${formatSize(sizes.inputBytes)} · Sau ${formatSize(sizes.outputBytes)}`) +
+      (sizes.outputBytes === sizes.inputBytes ? m(' · Đã giữ bản gốc vì dung lượng tối ưu không nhỏ hơn.') : '')
     : undefined;
   const progressLabel = busy || (status && !ready ? status.error ?? labels[status.state] : '');
 
@@ -188,10 +193,10 @@ export default function PdfServerTool({ operation, strongEnabled }: { operation:
       <ToolWorkspace
         dropzone={{
           accept: '.pdf,application/pdf',
-          inputLabel: 'Tệp PDF',
-          hint: 'Kéo thả một tệp PDF, tối đa 30 MB.',
+          inputLabel: m("Tệp PDF"),
+          hint: m("Kéo thả một tệp PDF, tối đa 30 MB."),
           files: file ? [`${file.name} · ${formatSize(file.size)}`] : [],
-          replaceLabel: 'Đổi PDF',
+          replaceLabel: m("Đổi PDF"),
           disabled: !mounted || locked,
           onFiles: (files) => {
             if (files.length > 1) setError('Chọn một PDF mỗi lượt.');
@@ -200,45 +205,40 @@ export default function PdfServerTool({ operation, strongEnabled }: { operation:
         }}
         settings={compression ? (
           <fieldset disabled={locked} className="grid gap-2">
-            {transferred && <p className="text-sm text-muted">PDF đã đánh số được chuyển tiếp trong tab này. Bấm Nén PDF để gửi tệp lên máy chủ.</p>}
+            {transferred && <p className="text-sm text-muted">{m("PDF đã đánh số được chuyển tiếp trong tab này. Bấm Nén PDF để gửi tệp lên máy chủ.")}</p>}
             {strongEnabled ? (
-              <label className="conversion-field max-w-sm">Mức nén
-                <select value={preset} onChange={(event) => {
+              <label className="conversion-field max-w-sm">{m("Mức nén")}<select value={preset} onChange={(event) => {
                   setPreset(event.target.value === 'strong' ? 'strong' : 'quality');
                   setStatus(undefined);
                   setError('');
                   token.current = '';
                 }}>
-                  <option value="quality">Giữ chất lượng</option>
-                  <option value="strong">Nén mạnh</option>
+                  <option value="quality">{m("Giữ chất lượng")}</option>
+                  <option value="strong">{m("Nén mạnh")}</option>
                 </select>
               </label>
-            ) : <p className="text-sm font-semibold">Mức nén giữ chất lượng</p>}
+            ) : <p className="text-sm font-semibold">{m("Mức nén giữ chất lượng")}</p>}
             <p className="text-sm text-muted">
-              {preset === 'strong' ? 'Ảnh và chữ trong bản scan có thể kém sắc nét hơn.' : 'Giữ nguyên độ nét của chữ và ảnh.'}
+              {preset === 'strong' ? m("Ảnh và chữ trong bản scan có thể kém sắc nét hơn.") : m("Giữ nguyên độ nét của chữ và ảnh.")}
             </p>
           </fieldset>
         ) : (
           <fieldset disabled={locked} className="grid gap-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="conversion-field">Mật khẩu mở tệp
-                <input type={showPassword && !locked ? 'text' : 'password'}
+              <label className="conversion-field">{m("Mật khẩu mở tệp")}<input type={showPassword && !locked ? 'text' : 'password'}
                   autoComplete={protecting ? 'new-password' : 'off'} ref={password} onChange={(event) => {
                     if (!protecting) return;
                     const value = event.currentTarget.value;
                     setSuggestLongerPassword(!!value && (value.length < 12 || new Set(value).size < 4));
                   }} />
               </label>
-              {protecting && <label className="conversion-field">Xác nhận mật khẩu
-                <input type={showPassword && !locked ? 'text' : 'password'} autoComplete="new-password" ref={confirmation} />
+              {protecting && <label className="conversion-field">{m("Xác nhận mật khẩu")}<input type={showPassword && !locked ? 'text' : 'password'} autoComplete="new-password" ref={confirmation} />
               </label>}
             </div>
             <button type="button" className="action secondary justify-self-start" onClick={() => setShowPassword(!showPassword)}>
-              {showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              {showPassword ? m("Ẩn mật khẩu") : m("Hiện mật khẩu")}
             </button>
-            {suggestLongerPassword && <p className="text-sm text-muted">
-              Nên dùng ít nhất 12 ký tự và tránh lặp cùng một nhóm ký tự.
-            </p>}
+            {suggestLongerPassword && <p className="text-sm text-muted">{m("Nên dùng ít nhất 12 ký tự và tránh lặp cùng một nhóm ký tự.")}</p>}
           </fieldset>
         )}
         action={{ label: action, submit: true, disabled: !mounted || !file || locked || ready }}
@@ -247,11 +247,11 @@ export default function PdfServerTool({ operation, strongEnabled }: { operation:
           error: !busy && (status?.state === 'failed' || status?.state === 'expired'),
         } : undefined}
         result={ready ? {
-          title: labels.ready, summary, expiresAt: status.expiresAt, downloadLabel: 'Tải PDF',
+          title: labels.ready, summary, expiresAt: status.expiresAt, downloadLabel: m("Tải PDF"),
           onDownload: () => void download(), onReset: () => select(), disabled: locked,
         } : undefined}
         error={error}
-        note={<>PDF được tải lên máy chủ để xử lý. Kết quả có thể tải trong một giờ.<br />{sessionHint}</>}
+        note={<>{m("PDF được tải lên máy chủ để xử lý. Kết quả có thể tải trong một giờ.")}<br />{m(sessionHint)}</>}
       />
     </form>
   );

@@ -1,13 +1,14 @@
-import type { Metadata } from 'next';
+import { ToolHeading, toolMetadata } from '../../components/tool-heading';
 import WordTool from '../../features/word/word-tool';
 
-export const metadata: Metadata = { title: 'Word sang PDF' };
+export function generateMetadata() {
+  return toolMetadata({ href: '/word-to-pdf', title: 'Word sang PDF' });
+}
 
 export default function WordToPdf() {
   return (
     <>
-      <h1 className="headline">Word sang PDF</h1>
-      <p className="intro">Chọn một tài liệu .docx để xuất PDF bằng LibreOffice.</p>
+      <ToolHeading href={'/word-to-pdf'} title={'Word sang PDF'} description={'Chọn một tài liệu .docx để xuất PDF bằng LibreOffice.'} />
       <WordTool />
     </>
   );

@@ -1,4 +1,4 @@
-import { getLocale } from '../../../i18n/server';
+import { ToolHeading, toolMetadata } from '../../../components/tool-heading';
 import { strongCompressionEnabled } from '../../../features/job-runtime/backend';
 import MarkEditor from '../../../features/pdf-marks/editor';
 import { isMarkTool, markTools } from '../../../features/pdf-marks/tools';
@@ -15,14 +15,17 @@ export function generateStaticParams() {
   return Object.keys({ ...tools, ...imageTools, ...markTools, ...serverPdfTools }).map((tool) => ({ tool }));
 }
 
+export async function generateMetadata({ params }: { params: Promise<{ tool: string }> }) {
+  const { tool } = await params;
+  return toolMetadata({ href: `/pdf/${tool}`, title: isMarkTool(tool) ? markTools[tool].title : isImageTool(tool) ? imageTools[tool].title : isPdfOperation(tool) ? serverPdfTools[tool].title : tool === 'merge' || tool === 'split' ? tools[tool].title : 'MediaKit' });
+}
+
 export default async function ToolPage({ params }: { params: Promise<{ tool: string }> }) {
   const { tool } = await params;
-  const english = tool === 'merge' && await getLocale() === 'en';
   if (isMarkTool(tool)) {
     return (
       <>
-        <h1 className="headline">{markTools[tool].title}</h1>
-        <p className="intro">{markTools[tool].description}</p>
+        <ToolHeading href={`/pdf/${tool}`} title={markTools[tool].title} description={markTools[tool].description} />
         <MarkEditor key={tool} tool={tool} />
       </>
     );
@@ -30,8 +33,7 @@ export default async function ToolPage({ params }: { params: Promise<{ tool: str
   if (isImageTool(tool)) {
     return (
       <>
-        <h1 className="headline">{imageTools[tool].title}</h1>
-        <p className="intro">{imageTools[tool].description}</p>
+        <ToolHeading href={`/pdf/${tool}`} title={imageTools[tool].title} description={imageTools[tool].description} />
         <ImageConversionTool key={tool} tool={tool} />
       </>
     );
@@ -41,8 +43,7 @@ export default async function ToolPage({ params }: { params: Promise<{ tool: str
     const strongEnabled = tool === 'compress' && await strongCompressionEnabled();
     return (
       <>
-        <h1 className="headline">{serverPdfTools[tool].title}</h1>
-        <p className="intro">{serverPdfTools[tool].description}</p>
+        <ToolHeading href={`/pdf/${tool}`} title={serverPdfTools[tool].title} description={serverPdfTools[tool].description} />
         <PdfServerTool key={tool} operation={tool} strongEnabled={strongEnabled} />
       </>
     );
@@ -51,8 +52,7 @@ export default async function ToolPage({ params }: { params: Promise<{ tool: str
 
   return (
     <>
-      <h1 className="headline">{english ? 'Merge PDF' : tools[tool].title}</h1>
-      <p className="intro">{english ? 'Combine PDF files in the order you choose.' : tools[tool].description}</p>
+      <ToolHeading href={`/pdf/${tool}`} title={tools[tool].title} description={tools[tool].description} />
       <PdfTool key={tool} tool={tool} />
     </>
   );

@@ -1,5 +1,7 @@
 'use client';
 
+import { useLanguage } from '../../i18n/client';
+
 import { useEffect, useRef, useState } from 'react';
 import { LanguageField } from '../ocr/source-preview';
 import type { OcrLanguage } from '../ocr/contract';
@@ -20,6 +22,7 @@ const labels = {
 };
 
 export default function XlsxTool({ scan = false }: { scan?: boolean }) {
+  const { m, t } = useLanguage();
   const [language, setLanguage] = useState<OcrLanguage>('vie');
   const [pages, setPages] = useState('');
   const [file, setFile] = useState<File>();
@@ -98,17 +101,16 @@ export default function XlsxTool({ scan = false }: { scan?: boolean }) {
       {scan && <LanguageField value={language} disabled={!!busy || pending} onChange={value => {
         setLanguage(value); setStatus(undefined); setError('');
       }} />}
-      <label className="conversion-field">Phạm vi trang
-        <input value={pages} disabled={!!busy || pending} placeholder="Tất cả, hoặc ví dụ 2-5"
+      <label className="conversion-field">{m("Phạm vi trang")}<input value={pages} disabled={!!busy || pending} placeholder={m("Tất cả, hoặc ví dụ 2-5")}
           onChange={event => { setPages(event.target.value); setStatus(undefined); setError(''); }} />
       </label>
     </div>}
-    action="Tạo Excel" submit={submit} downloadLabel="Tải XLSX" download={download}
-    summary={ready ? `${status.tables ?? 0} bảng` +
+    action={m("Tạo Excel")} submit={submit} downloadLabel={m("Tải XLSX")} download={download}
+    summary={ready ? t(`${status.tables ?? 0} bảng`, `${status.tables ?? 0} tables`) +
       (status.skipped ? ` · Bỏ qua ${status.skipped} vùng trống hoặc phức tạp` : '') +
       (status.review ? ` · ${status.review} ô trong sheet Cần rà soát` : '') : undefined}
     note={scan
-      ? 'PDF được gửi lên máy chủ. Tối đa 6 trang và 120 ô mỗi lượt. Hỗ trợ bảng có lưới rõ, mỗi ô một dòng.'
-      : 'PDF được gửi lên máy chủ. Tối đa 30 trang mỗi lượt. Hỗ trợ bảng có đường kẻ và lớp chữ. Mỗi bảng nằm trên một sheet, các ô được giữ dưới dạng văn bản.'}
+      ? m("PDF được gửi lên máy chủ. Tối đa 6 trang và 120 ô mỗi lượt. Hỗ trợ bảng có lưới rõ, mỗi ô một dòng.")
+      : m("PDF được gửi lên máy chủ. Tối đa 30 trang mỗi lượt. Hỗ trợ bảng có đường kẻ và lớp chữ. Mỗi bảng nằm trên một sheet, các ô được giữ dưới dạng văn bản.")}
   />;
 }

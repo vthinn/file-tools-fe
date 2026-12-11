@@ -44,7 +44,7 @@ function Card({ tool, onVisit }: { tool: ToolCard; onVisit: (href: string) => vo
 }
 
 export function ToolHub({ group }: { group?: ToolGroup } = {}) {
-  const { t } = useLanguage();
+  const { t, m } = useLanguage();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<Category>('all');
   const [limit, setLimit] = useState(PAGE);
@@ -103,7 +103,7 @@ export function ToolHub({ group }: { group?: ToolGroup } = {}) {
               onKeyDown={event => {
                 if (event.key === 'Escape') { setQuery(''); setLimit(PAGE); }
               }} />
-            {query ? <button className="icon-button" type="button" aria-label="Xóa tìm kiếm"
+            {query ? <button className="icon-button" type="button" aria-label={m("Xóa tìm kiếm")}
               onClick={() => { setQuery(''); setLimit(PAGE); input.current?.focus(); }}><X size={17} aria-hidden /></button>
               : <kbd aria-hidden>⌘ / Ctrl K</kbd>}
           </div>
@@ -125,7 +125,7 @@ export function ToolHub({ group }: { group?: ToolGroup } = {}) {
           <h2 id="hub-title">{t('Danh mục công cụ', 'Tool catalog')}</h2>
           <p role="status">{matches.length} {t('công cụ', 'tools')}</p>
         </div>
-        {showFilters && <div className="hub-filters" role="group" aria-label="Lọc nhóm công cụ">
+        {showFilters && <div className="hub-filters" role="group" aria-label={m("Lọc nhóm công cụ")}>
           {filters.map(item => <button key={item.id} type="button" aria-pressed={category === item.id}
             onClick={() => { setCategory(item.id); setLimit(PAGE); }}>{t(item.label, englishCategories[item.id])}</button>)}
         </div>}
@@ -133,7 +133,7 @@ export function ToolHub({ group }: { group?: ToolGroup } = {}) {
           <div className="hub-empty">
             <Search size={22} aria-hidden />
             <h3>{t('Không tìm thấy công cụ', 'No tools found')}</h3>
-            <p>{group ? 'Thử từ khóa khác hoặc xóa bộ lọc.' : 'Thử từ khóa khác hoặc xem tất cả nhóm.'}</p>
+            <p>{group ? m("Thử từ khóa khác hoặc xóa bộ lọc.") : m("Thử từ khóa khác hoặc xem tất cả nhóm.")}</p>
             <button type="button" className="action secondary" onClick={() => {
               setQuery(''); setCategory('all'); setLimit(PAGE); input.current?.focus();
             }}>{t('Xóa bộ lọc', 'Clear filters')}</button>

@@ -1,5 +1,7 @@
 'use client';
 
+import { useLanguage } from '../../i18n/client';
+
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ToolWorkspace } from '../../components/tool-workspace';
@@ -31,6 +33,7 @@ export function PdfOfficeWorkspace({
   summary?: string;
   note: string;
 }) {
+  const { m, t } = useLanguage();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const locked = !!busy || status?.state === 'queued' || status?.state === 'running';
@@ -38,9 +41,9 @@ export function PdfOfficeWorkspace({
   const progress = busy || (status && !ready ? status.error ?? labels[status.state] : '');
   return <ToolWorkspace
     dropzone={{
-      accept: '.pdf,application/pdf', inputLabel: 'Tệp PDF', files: file ? [file.name] : [],
-      hint: `Kéo thả một tệp PDF, tối đa ${maxBytes / 1_000_000} MB.`,
-      disabled: !mounted || locked, replaceLabel: 'Đổi PDF',
+      accept: '.pdf,application/pdf', inputLabel: m("Tệp PDF"), files: file ? [file.name] : [],
+      hint: t(`Kéo thả một tệp PDF, tối đa ${maxBytes / 1_000_000} MB.`, `Drop one PDF up to ${maxBytes / 1_000_000} MB.`),
+      disabled: !mounted || locked, replaceLabel: m("Đổi PDF"),
       onFiles: files => {
         const next = files[0];
         if (files.length !== 1 || !next?.size || !/\.pdf$/i.test(next.name) || next.size > maxBytes) {

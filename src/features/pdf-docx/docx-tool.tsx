@@ -1,5 +1,7 @@
 'use client';
 
+import { useLanguage } from '../../i18n/client';
+
 import { useEffect, useRef, useState } from 'react';
 import { PdfOfficeWorkspace } from '../pdf-office/workspace';
 import { ensureJobSession } from '../job-runtime/session-client';
@@ -18,6 +20,7 @@ const labels = {
 };
 
 export default function DocxTool() {
+  const { m, t } = useLanguage();
   const [file, setFile] = useState<File>();
   const [status, setStatus] = useState<DocxStatus>();
   const [busy, setBusy] = useState('');
@@ -86,12 +89,12 @@ export default function DocxTool() {
       setFile(next); setStatus(undefined); setError(message ?? '');
     }}
     status={status} labels={labels} busy={busy} error={error}
-    action="Tạo Word" submit={submit} downloadLabel="Tải DOCX" download={download}
+    action={m("Tạo Word")} submit={submit} downloadLabel={m("Tải DOCX")} download={download}
     summary={ready ? [
-      `${status.pages} trang nguồn.`,
-      status.scanPages?.length ? `Đã OCR trang ${status.scanPages.join(', ')}. Hãy đối chiếu với bản gốc.` : '',
-      status.emptyPages?.length ? `Chưa đọc được chữ ở trang ${status.emptyPages.join(', ')}.` : '',
+      t(`${status.pages} trang nguồn.`, `${status.pages} source pages.`),
+      status.scanPages?.length ? t(`Đã OCR trang ${status.scanPages.join(', ')}. Hãy đối chiếu với bản gốc.`, `OCR was used on pages ${status.scanPages.join(', ')}. Compare the result with the original.`) : '',
+      status.emptyPages?.length ? t(`Chưa đọc được chữ ở trang ${status.emptyPages.join(', ')}.`, `Could not read text on pages ${status.emptyPages.join(', ')}.`) : '',
     ].filter(Boolean).join(' ') : undefined}
-    note="PDF được gửi lên máy chủ. Tối đa 30 MB và 15 trang. Hỗ trợ tốt nhất PDF một cột và bảng có đường kẻ. Trang scan xuất chữ OCR."
+    note={m("PDF được gửi lên máy chủ. Tối đa 30 MB và 15 trang. Hỗ trợ tốt nhất PDF một cột và bảng có đường kẻ. Trang scan xuất chữ OCR.")}
   />;
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { englishTools } from '../../i18n/catalog';
 import { useLanguage } from '../../i18n/client';
 
 import type { PointerEvent } from 'react';
@@ -30,16 +31,19 @@ const labels = {
   cancelled: 'Đã hủy job.',
 };
 
-const sizes = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 });
+const sizesByLocale = {
+  vi: new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }),
+  en: new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }),
+};
 
-function fileSize(bytes: number) {
+function localizedSize(bytes: number, sizes: Intl.NumberFormat) {
   return bytes >= 1_000_000
     ? `${sizes.format(bytes / 1_000_000)} MB`
     : `${sizes.format(bytes / 1000)} KB`;
 }
 
 class VideoRequestError extends Error {
-  constructor(message: string, readonly english: string) {
+  constructor(message: string, readonly english?: string) {
     super(message);
   }
 }
@@ -54,7 +58,7 @@ async function requestJson<T>(response: Response): Promise<T> {
       VIDEO_TOO_LARGE: `Video exceeds the ${limitMB ?? 250} MB limit.`,
     };
     throw new VideoRequestError(data.error ?? 'Không thể kết nối với dịch vụ video.',
-      messages[data.errorCode] ?? 'The video request could not be completed.');
+      messages[data.errorCode]);
   }
   return data;
 }
@@ -64,7 +68,8 @@ function createToken() {
 }
 
 export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
-  const { t } = useLanguage();
+  const { t, m, locale } = useLanguage();
+  const fileSize = (bytes: number) => localizedSize(bytes, sizesByLocale[locale]);
   const reframing = tool === 'reframe';
   const [frame, setFrame] = useState<ReframeOptions>({
     tool: 'reframe', aspect: '16:9', mode: 'fit', anchorX: 0.5, anchorY: 0.5,
@@ -349,10 +354,10 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
         accept: converting ? MP4_SOURCE_FORMATS.map(format => '.' + format).join(',') : '.mp4,video/mp4',
         disabled: locked,
         multiple: merging,
-        replaceLabel: merging ? 'Thêm clip' : undefined,
+        replaceLabel: merging ? m("Thêm clip") : undefined,
         files: merging ? clips.map(clip => clip.name) : file ? [`${file.name} · ${fileSize(file.size)}`] : [],
-        hint: merging ? 'Kéo thả từ 2 đến 5 clip MP4, tổng tối đa 250 MB và 10 phút.' : converting ? 'MP4, MOV, AVI, MKV hoặc WebM · tối đa 250 MB, 10 phút, 1080p và 60 FPS.'
-          : 'Kéo thả MP4 H.264, tối đa 250 MB, 10 phút, 1080p và 60 FPS.',
+        hint: merging ? m("Kéo thả từ 2 đến 5 clip MP4, tổng tối đa 250 MB và 10 phút.") : converting ? m("MP4, MOV, AVI, MKV hoặc WebM · tối đa 250 MB, 10 phút, 1080p và 60 FPS.")
+          : m("Kéo thả MP4 H.264, tối đa 250 MB, 10 phút, 1080p và 60 FPS."),
         onFiles: files => {
           if (merging) chooseClips(files);
           else if (files.length === 1) choose(files[0]);
@@ -403,12 +408,12 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
             const video = player.current;
             if (video?.paused) void video.play().catch(() => setError('Không phát được video xem trước.'));
             else video?.pause();
-          }}>{playing ? 'Tạm dừng' : 'Phát xem trước'}</button>}
+          }}>{playing ? m("Tạm dừng") : m("Phát xem trước")}</button>}
         </div>
       )}
       settings={reframing ? (
         <fieldset disabled={locked} className="grid gap-3">
-          <legend>Khung đầu ra</legend>
+          <legend>{m("Khung đầu ra")}</legend>
           <div className="flex flex-wrap gap-2">
             {(Object.keys(VIDEO_FRAMES) as VideoAspect[]).map(option => (
               <button key={option} type="button" className="action secondary" aria-pressed={frame.aspect === option}
@@ -418,53 +423,45 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
           <p>{dimensions.width} × {dimensions.height} px</p>
           {geometry && sourceSize &&
             (geometry.scaledWidth > sourceSize.width || geometry.scaledHeight > sourceSize.height) &&
-            <p className="text-sm text-muted">Video được phóng lớn và có thể trông kém sắc nét.</p>}
+            <p className="text-sm text-muted">{m("Video được phóng lớn và có thể trông kém sắc nét.")}</p>}
           <label className="flex gap-2">
-            <input type="radio" name="reframe-mode" checked={frame.mode === 'fit'} onChange={() => updateFrame({ mode: 'fit' })} />
-            Giữ đủ hình
-          </label>
+            <input type="radio" name="reframe-mode" checked={frame.mode === 'fit'} onChange={() => updateFrame({ mode: 'fit' })} />{m("Giữ đủ hình")}</label>
           <label className="flex gap-2">
-            <input type="radio" name="reframe-mode" checked={frame.mode === 'fill'} onChange={() => updateFrame({ mode: 'fill' })} />
-            Cắt đầy khung
-          </label>
+            <input type="radio" name="reframe-mode" checked={frame.mode === 'fill'} onChange={() => updateFrame({ mode: 'fill' })} />{m("Cắt đầy khung")}</label>
           {frame.mode === 'fill' && <div className="grid gap-2">
-            <p className="text-sm text-muted">Kéo trong bản xem trước hoặc chỉnh vị trí cắt bằng thanh trượt.</p>
-            <label className="grid gap-1">Vị trí ngang
-              <input type="range" min={0} max={1} step={0.01} value={frame.anchorX}
+            <p className="text-sm text-muted">{m("Kéo trong bản xem trước hoặc chỉnh vị trí cắt bằng thanh trượt.")}</p>
+            <label className="grid gap-1">{m("Vị trí ngang")}<input type="range" min={0} max={1} step={0.01} value={frame.anchorX}
                 disabled={!geometry || geometry.scaledWidth === geometry.width}
                 onChange={event => updateFrame({ anchorX: Number(event.target.value) })} />
             </label>
-            <label className="grid gap-1">Vị trí dọc
-              <input type="range" min={0} max={1} step={0.01} value={frame.anchorY}
+            <label className="grid gap-1">{m("Vị trí dọc")}<input type="range" min={0} max={1} step={0.01} value={frame.anchorY}
                 disabled={!geometry || geometry.scaledHeight === geometry.height}
                 onChange={event => updateFrame({ anchorY: Number(event.target.value) })} />
             </label>
-            <button type="button" className="action secondary" onClick={() => updateFrame({ anchorX: 0.5, anchorY: 0.5 })}>Căn giữa</button>
+            <button type="button" className="action secondary" onClick={() => updateFrame({ anchorX: 0.5, anchorY: 0.5 })}>{m("Căn giữa")}</button>
           </div>}
-          {aspect > 0 && !geometry && <p role="alert">Tỷ lệ nguồn quá lớn cho khung này.</p>}
+          {aspect > 0 && !geometry && <p role="alert">{m("Tỷ lệ nguồn quá lớn cho khung này.")}</p>}
         </fieldset>
       ) : rotating ? (
         <fieldset disabled={locked} className="grid gap-3">
-          <legend>Góc xoay</legend>
+          <legend>{m("Góc xoay")}</legend>
           <div className="flex flex-wrap gap-2">
-            {[[270, 'Xoay trái 90°'], [90, 'Xoay phải 90°'], [180, 'Xoay 180°'], [0, 'Đặt lại']].map(([amount, label]) =>
+            {[[270, m("Xoay trái 90°")], [90, m("Xoay phải 90°")], [180, m("Xoay 180°")], [0, m("Đặt lại")]].map(([amount, label]) =>
               <button key={label} type="button" className="action secondary" onClick={() => {
                 resetJob();
                 setDegrees(angle => amount === 0 ? 0 : (angle + Number(amount)) % 360);
-              }}>{label}</button>
+              }}>{m(String(label))}</button>
             )}
           </div>
-          <p role="status">{degrees}°{aspect ? ` · ${previewAspect === 1 ? 'Khung vuông' : previewAspect > 1 ? 'Khung ngang' : 'Khung dọc'}` : ''}</p>
+          <p role="status">{degrees}°{aspect ? ` · ${previewAspect === 1 ? m("Khung vuông") : previewAspect > 1 ? m("Khung ngang") : m("Khung dọc")}` : ''}</p>
         </fieldset>
       ) : muting ? (
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={mutePreview} onChange={event => setMutePreview(event.target.checked)} />
-          Tắt âm thanh khi xem trước
-        </label>
+          <input type="checkbox" checked={mutePreview} onChange={event => setMutePreview(event.target.checked)} />{m("Tắt âm thanh khi xem trước")}</label>
       ) : merging ? (
         <fieldset disabled={locked} className="grid gap-3">
-          <legend>Thứ tự clip</legend>
-          <ol className="grid gap-2" aria-label="Thứ tự clip">
+          <legend>{m("Thứ tự clip")}</legend>
+          <ol className="grid gap-2" aria-label={m("Thứ tự clip")}>
             {clips.map((clip, index) => (
               <li key={index} draggable={!locked}
                 className="grid gap-2 rounded-md border border-line p-2"
@@ -481,35 +478,35 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
                   {clip.name} · {fileSize(clip.size)}
                 </button>
                 <div className="flex flex-wrap gap-3 text-sm">
-                  <button type="button" disabled={index === 0} aria-label={`Đưa ${clip.name} lên`} onClick={() => moveClip(index, index - 1)}>Lên</button>
-                  <button type="button" disabled={index === clips.length - 1} aria-label={`Đưa ${clip.name} xuống`} onClick={() => moveClip(index, index + 1)}>Xuống</button>
-                  <button type="button" aria-label={`Bỏ ${clip.name}`} onClick={() => removeClip(index)}>Bỏ</button>
+                  <button type="button" disabled={index === 0} aria-label={t(`Đưa ${clip.name} lên`, `Move ${clip.name} up`)} onClick={() => moveClip(index, index - 1)}>{m("Lên")}</button>
+                  <button type="button" disabled={index === clips.length - 1} aria-label={t(`Đưa ${clip.name} xuống`, `Move ${clip.name} down`)} onClick={() => moveClip(index, index + 1)}>{m("Xuống")}</button>
+                  <button type="button" aria-label={t(`Bỏ ${clip.name}`, `Remove ${clip.name}`)} onClick={() => removeClip(index)}>{m("Bỏ")}</button>
                 </div>
               </li>
             ))}
           </ol>
           <p className="text-sm text-muted">{fileSize(totalBytes)} · {clipDurations.size === clips.length
-            ? `${totalDuration.toFixed(1)} giây` : 'Chọn từng clip để xem trước và đọc thời lượng.'}</p>
-          {totalDuration > MAX_VIDEO_SECONDS + 0.01 && <p role="alert">Tổng thời lượng vượt quá 10 phút.</p>}
-          <p className="text-sm text-muted">Đầu ra MP4 ngang 16:9, 1280 × 720, 30 FPS.</p>
+            ? t(`${totalDuration.toFixed(1)} giây`, `${totalDuration.toFixed(1)} seconds`) : m("Chọn từng clip để xem trước và đọc thời lượng.")}</p>
+          {totalDuration > MAX_VIDEO_SECONDS + 0.01 && <p role="alert">{m("Tổng thời lượng vượt quá 10 phút.")}</p>}
+          <p className="text-sm text-muted">{m("Đầu ra MP4 ngang 16:9, 1280 × 720, 30 FPS.")}</p>
         </fieldset>
       ) : extracting ? (
         <fieldset className="grid gap-2" disabled={locked}>
-          <legend>Định dạng âm thanh</legend>
+          <legend>{m("Định dạng âm thanh")}</legend>
           {(['mp3', 'wav'] as const).map(format => (
             <label key={format} className="video-option">
               <input type="radio" name="audio-format" value={format} checked={audioFormat === format}
                 onChange={() => { resetJob(); setAudioFormat(format); }} />
               <span className="font-semibold">{format.toUpperCase()}</span>
-              <span>{format === 'mp3' ? 'Tệp nhỏ để chia sẻ.' : 'PCM 16-bit để chỉnh sửa âm thanh.'}</span>
+              <span>{format === 'mp3' ? m("Tệp nhỏ để chia sẻ.") : m("PCM 16-bit để chỉnh sửa âm thanh.")}</span>
             </label>
           ))}
-          <p className="text-sm text-muted">Trích toàn bộ track AAC mặc định. Nếu nguồn không đánh dấu track mặc định, công cụ dùng track AAC đầu tiên.</p>
+          <p className="text-sm text-muted">{m("Trích toàn bộ track AAC mặc định. Nếu nguồn không đánh dấu track mặc định, công cụ dùng track AAC đầu tiên.")}</p>
         </fieldset>
       ) : converting ? (
         <div className="grid gap-2">
-          <p className="font-semibold">Dùng cho PowerPoint</p>
-          <p className="text-sm text-muted">Đầu ra MP4 dùng H.264 và AAC khi nguồn có tiếng.</p>
+          <p className="font-semibold">{m("Dùng cho PowerPoint")}</p>
+          <p className="text-sm text-muted">{m("Đầu ra MP4 dùng H.264 và AAC khi nguồn có tiếng.")}</p>
         </div>
       ) : tool === 'trim' ? (
         <fieldset className="grid gap-4" disabled={locked}>
@@ -519,15 +516,13 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
                 <span style={{ left: `${startPercent}%`, right: `${100 - Math.max(startPercent, endPercent)}%` }} />
               </div>
               <div className="video-timeline-sliders">
-                <label>Chọn điểm đầu
-                  <input type="range" min={0} max={max} step={0.1} value={Math.min(max, Math.max(0, Number(start)))}
+                <label>{m("Chọn điểm đầu")}<input type="range" min={0} max={max} step={0.1} value={Math.min(max, Math.max(0, Number(start)))}
                     onChange={event => {
                       resetJob();
                       setStart(String(Math.max(0, Math.min(Number(event.target.value), Number(end) - MIN_TRIM_SECONDS))));
                     }} />
                 </label>
-                <label>Chọn điểm cuối
-                  <input type="range" min={0} max={max} step={0.1} value={Math.min(max, Math.max(0, Number(end)))}
+                <label>{m("Chọn điểm cuối")}<input type="range" min={0} max={max} step={0.1} value={Math.min(max, Math.max(0, Number(end)))}
                     onChange={event => {
                       resetJob();
                       setEnd(String(Math.min(max, Math.max(Number(start) + MIN_TRIM_SECONDS, Number(event.target.value)))));
@@ -537,11 +532,11 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
             </div>
           )}
           {[
-            { label: 'Mốc đầu (giây)', button: 'Đặt mốc đầu tại vị trí phát', value: start, change: setStart },
-            { label: 'Mốc cuối (giây)', button: 'Đặt mốc cuối tại vị trí phát', value: end, change: setEnd },
+            { label: m("Mốc đầu (giây)"), button: m("Đặt mốc đầu tại vị trí phát"), value: start, change: setStart },
+            { label: m("Mốc cuối (giây)"), button: m("Đặt mốc cuối tại vị trí phát"), value: end, change: setEnd },
           ].map(({ label, button, value, change }) => (
             <div key={label}>
-              <label className="conversion-field">{label}
+              <label className="conversion-field">{m(label)}
                 <input type="number" min="0" max={duration || MAX_VIDEO_SECONDS} step="0.001"
                   value={value} onChange={event => { resetJob(); change(event.target.value); }} />
               </label>
@@ -549,7 +544,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
                 if (!player.current) return;
                 resetJob();
                 change((Math.floor(player.current.currentTime * 1000) / 1000).toString());
-              }}>{button}</button>
+              }}>{m(button)}</button>
             </div>
           ))}
         </fieldset>
@@ -593,7 +588,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
         </fieldset>
       )}
       action={{
-        label: tool === 'compress' ? t(videoToolNames.compress, 'Compress video') : videoToolNames[tool],
+        label: t(videoToolNames[tool], englishTools[`/video/${tool}`][0]),
         disabled: !file || locked || (targeting && (!targetEnabled || !validTarget || alreadyFits)) || (rotating && degrees === 0) || (reframing && !!aspect && !geometry) || duration > MAX_VIDEO_SECONDS + 0.01 ||
           (merging && (clips.length < 2 || totalDuration > MAX_VIDEO_SECONDS + 0.01)),
         onClick: () => void submit(),
@@ -607,15 +602,15 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
         cancelDisabled: Boolean(busy),
       } : undefined}
       result={status?.state === 'ready' ? {
-        title: extracting ? 'Âm thanh đã sẵn sàng.' : t(labels.ready, 'Your video is ready.'),
-        summary: result?.inputHadAudio === false ? 'Video nguồn đã không có âm thanh.' : result ? `${tool === 'compress' && reduction > 0 ? `Giảm ${reduction}% · ` : ''}${fileSize(result.inputBytes)} → ${fileSize(result.outputBytes)}${targeting ? ` · Mục tiêu ${fileSize(targetBytes)}` : ''}${tool === 'compress' && result.outputBytes >= result.inputBytes ? ' · Kết quả không nhỏ hơn bản gốc.' : ''}` : undefined,
+        title: extracting ? m("Âm thanh đã sẵn sàng.") : t(labels.ready, 'Your video is ready.'),
+        summary: result?.inputHadAudio === false ? m("Video nguồn đã không có âm thanh.") : result ? `${tool === 'compress' && reduction > 0 ? `Giảm ${reduction}% · ` : ''}${fileSize(result.inputBytes)} → ${fileSize(result.outputBytes)}${targeting ? ` · Mục tiêu ${fileSize(targetBytes)}` : ''}${tool === 'compress' && result.outputBytes >= result.inputBytes ? m("· Kết quả không nhỏ hơn bản gốc.") : ''}` : undefined,
         expiresAt: status.expiresAt,
         downloadLabel: `${t('Tải', 'Download')} ${extracting ? audioFormat.toUpperCase() : 'MP4'}`,
         onDownload: () => void download(),
         onReset: () => { resetJob(); setClips([]); setClipDurations(new Map()); setFile(null); setDegrees(0); setSourceSize(null); setMutePreview(true); setPlaying(false); setDuration(0); setStart('0'); setEnd(''); },
         disabled: Boolean(busy),
       } : undefined}
-      error={error instanceof VideoRequestError ? t(error.message, error.english) : error}
+      error={error instanceof VideoRequestError ? t(error.message, error.english ?? m(error.message)) : error}
       note={t(`Video được tải lên để xử lý. ${sessionHint}`, 'Video is uploaded for processing. Each session supports two active jobs and 12 uploads per hour.')}
     />
   );

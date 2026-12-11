@@ -19,7 +19,7 @@ type DropzoneProps = {
 };
 
 export function ToolDropzone({ accept, hint, inputLabel, files, onFiles, disabled, multiple, pasteImages, replaceLabel = 'Đổi tệp' }: DropzoneProps) {
-  const { t } = useLanguage();
+  const { t, m } = useLanguage();
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   return (
@@ -43,7 +43,7 @@ export function ToolDropzone({ accept, hint, inputLabel, files, onFiles, disable
         const pasted = Array.from(event.clipboardData.files).filter(file => file.type.startsWith('image/'));
         if (pasted.length) { event.preventDefault(); onFiles(pasted); }
       }}>
-      <input ref={input} type="file" accept={accept} multiple={multiple} aria-label={inputLabel} disabled={disabled} hidden
+      <input ref={input} type="file" accept={accept} multiple={multiple} aria-label={inputLabel ? m(inputLabel) : undefined} disabled={disabled} hidden
         onChange={event => {
           const picked = Array.from(event.currentTarget.files ?? []);
           event.currentTarget.value = '';
@@ -51,9 +51,9 @@ export function ToolDropzone({ accept, hint, inputLabel, files, onFiles, disable
         }} />
       <span className="workspace-upload-icon"><FileUp size={24} strokeWidth={1.75} aria-hidden /></span>
       <button className="action" type="button" disabled={disabled} onClick={() => input.current?.click()}>
-        {files.length ? (replaceLabel === 'Đổi tệp' ? t('Đổi tệp', 'Replace file') : replaceLabel) : t('Chọn tệp', 'Choose file')}
+        {files.length ? (replaceLabel === 'Đổi tệp' ? t('Đổi tệp', 'Replace file') : m(replaceLabel)) : t('Chọn tệp', 'Choose file')}
       </button>
-      <p>{hint}</p>
+      <p>{m(hint)}</p>
       {!!files.length && <p className="workspace-file-name">{files.join(', ')}</p>}
     </div>
   );
@@ -81,7 +81,7 @@ export type WorkspaceResult = {
 };
 
 function ResultCard({ title, summary, expiresAt, downloadLabel, onDownload, downloadLink, nextAction, onReset, disabled }: WorkspaceResult) {
-  const { t } = useLanguage();
+  const { t, m } = useLanguage();
   const [remaining, setRemaining] = useState<number>();
   useEffect(() => {
     if (expiresAt === undefined) return;
@@ -97,7 +97,7 @@ function ResultCard({ title, summary, expiresAt, downloadLabel, onDownload, down
     <div className="workspace-result-info">
       <span className="workspace-success-icon"><Check size={20} aria-hidden /></span>
       <div>
-        <h2>{title}</h2>
+        <h2>{m(title)}</h2>
         {summary && <p>{summary}</p>}
         {countdown && <p className="workspace-expiry"><Clock3 size={14} aria-hidden /> {t('Hết hạn tải sau', 'Download expires in')} {countdown}</p>}
       </div>
@@ -105,13 +105,13 @@ function ResultCard({ title, summary, expiresAt, downloadLabel, onDownload, down
     <div className="flex flex-wrap gap-2">
       {downloadLink && !disabled && remaining !== 0 ? (
         <a className="action" href={downloadLink.href} download={downloadLink.name}>
-          <Download size={17} aria-hidden /> {downloadLabel}
+          <Download size={17} aria-hidden /> {m(downloadLabel)}
         </a>
       ) : <button type="button" className="action" disabled={disabled || remaining === 0 || !onDownload} onClick={onDownload}>
-        <Download size={17} aria-hidden /> {downloadLabel}
+        <Download size={17} aria-hidden /> {m(downloadLabel)}
       </button>}
       {nextAction && <button type="button" className="action secondary" disabled={disabled} onClick={nextAction.onClick}>
-        {nextAction.label}
+        {m(nextAction.label)}
       </button>}
       <button type="button" className="action secondary" disabled={disabled} onClick={onReset}>
         <RotateCcw size={16} aria-hidden /> {t('Làm tiếp tệp khác', 'Start over')}
@@ -135,7 +135,7 @@ type ToolWorkspaceProps = {
 };
 
 export function ToolWorkspace({ dropzone, preview, settings, action, secondaryAction, progress, result, error, note }: ToolWorkspaceProps) {
-  const { t } = useLanguage();
+  const { t, m } = useLanguage();
   const percent = progress?.percent;
   const hasPercent = typeof percent === 'number' && Number.isFinite(percent);
   const value = hasPercent ? Math.min(100, Math.max(0, Math.round(percent))) : undefined;
@@ -155,7 +155,7 @@ export function ToolWorkspace({ dropzone, preview, settings, action, secondaryAc
       {progress && <section className="workspace-progress" aria-label={t('Trạng thái xử lý', 'Job status')}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p role={progress.error ? 'alert' : 'status'} className={progress.error ? 'text-danger' : undefined}>
-            {progress.label}
+            {m(progress.label)}
           </p>
           {progress.onCancel && <button className="action secondary" type="button" disabled={progress.cancelDisabled}
             onClick={progress.onCancel}><X size={16} aria-hidden /> {t('Hủy job', 'Cancel job')}</button>}
@@ -165,16 +165,16 @@ export function ToolWorkspace({ dropzone, preview, settings, action, secondaryAc
           {hasPercent && <span>{value}%</span>}
         </div>}
       </section>}
-      {error && <p className="workspace-error" role="alert"><AlertCircle size={17} aria-hidden /> {error}</p>}
+      {error && <p className="workspace-error" role="alert"><AlertCircle size={17} aria-hidden /> {m(error)}</p>}
       {result ? <ResultCard {...result} /> : (
         <div className="workspace-action">
           <button type={'submit' in action ? 'submit' : 'button'} className="action" disabled={action.disabled}
-            onClick={'onClick' in action ? action.onClick : undefined}>{action.label}</button>
+            onClick={'onClick' in action ? action.onClick : undefined}>{m(action.label)}</button>
           {secondaryAction && <button type="button" className="action secondary" disabled={secondaryAction.disabled}
-            onClick={secondaryAction.onClick}>{secondaryAction.label}</button>}
+            onClick={secondaryAction.onClick}>{m(secondaryAction.label)}</button>}
         </div>
       )}
-      {note && <p className="workspace-note">{note}</p>}
+      {note && <p className="workspace-note">{typeof note === 'string' ? m(note) : note}</p>}
     </div>
   );
 }

@@ -1,10 +1,13 @@
 'use client';
 
+import { useLanguage } from '../../i18n/client';
+
 import { useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import { canvasBlob } from '../pdf-images/canvas';
 
 export function SignaturePad({ onSignature }: { onSignature: (data: ArrayBuffer) => void }) {
+  const { m } = useLanguage();
   const pad = useRef<HTMLCanvasElement>(null);
   const pointer = useRef<number | null>(null);
   const [ink, setInk] = useState(false);
@@ -67,20 +70,18 @@ export function SignaturePad({ onSignature }: { onSignature: (data: ArrayBuffer)
 
   return (
     <div className="grid gap-2">
-      <canvas ref={pad} width={640} height={200} aria-label="Vùng vẽ chữ ký"
+      <canvas ref={pad} width={640} height={200} aria-label={m("Vùng vẽ chữ ký")}
         className="w-full touch-none rounded-lg bg-white"
         onPointerDown={(event) => draw(event, true)} onPointerMove={(event) => draw(event, false)}
         onLostPointerCapture={() => { pointer.current = null; }} />
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="action secondary" disabled={!ink} onClick={() => void useDrawing()}>
-          Đặt chữ ký trên trang
-        </button>
+        <button type="button" className="action secondary" disabled={!ink} onClick={() => void useDrawing()}>{m("Đặt chữ ký trên trang")}</button>
         <button type="button" className="action secondary" disabled={!ink} onClick={() => {
           const canvas = pad.current;
           if (canvas) canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
           setInk(false);
           setError('');
-        }}>Xóa nét vẽ</button>
+        }}>{m("Xóa nét vẽ")}</button>
       </div>
       {error && <p role="alert">{error}</p>}
     </div>
