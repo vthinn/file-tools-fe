@@ -1,8 +1,10 @@
 'use client';
 
+import { useLanguage } from '../../i18n/client';
 import { useRef, useState } from 'react';
 
 export default function InviteForm({ destination }: { destination: string }) {
+  const { t } = useLanguage();
   const attempt = useRef<{ code: string; key: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -34,11 +36,11 @@ export default function InviteForm({ destination }: { destination: string }) {
           setBusy(false);
         }
       }}>
-      <label className="block font-semibold" htmlFor="code">Mã mời</label>
+      <label className="block font-semibold" htmlFor="code">{t('Mã mời', 'Invite code')}</label>
       <input id="code" name="code" type="password" required maxLength={80} autoComplete="off" spellCheck={false}
         autoCapitalize="none" className="mt-2 w-full rounded-lg border border-line bg-canvas px-3 py-2" />
-      <button type="submit" className="action mt-5" disabled={busy}>{busy ? 'Đang kiểm tra…' : 'Vào bản beta'}</button>
-      {error && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-danger">{error}</p>}
+      <button type="submit" className="action mt-5" disabled={busy}>{busy ? t('Đang kiểm tra…', 'Checking…') : t('Vào bản beta', 'Enter beta')}</button>
+      {error && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-danger">{t(error, 'Could not verify this invite code.')}</p>}
     </form>
   );
 }

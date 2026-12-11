@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { Activity, RefreshCw } from 'lucide-react';
+import { useLanguage } from '../../i18n/client';
 import { ensureJobSession } from '../job-runtime/session-client';
 
 type Quota = { activeUsed: number; activeLimit: number; hourlyRemaining: number; hourlyLimit: number };
 
 export function QuotaCard() {
+  const { t } = useLanguage();
   const [state, setState] = useState<Quota | 'loading' | 'unavailable'>('loading');
   const [refresh, setRefresh] = useState(0);
 
@@ -42,20 +44,20 @@ export function QuotaCard() {
   }, [refresh]);
 
   return (
-    <aside className="quota-card" aria-label="Quota phiên">
+    <aside className="quota-card" aria-label={t('Quota phiên', 'Session quota')}>
       <div className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2 text-sm font-semibold"><Activity size={16} aria-hidden /> Quota phiên</span>
-        <button className="icon-button" type="button" aria-label="Làm mới quota" disabled={state === 'loading'}
+        <span className="flex items-center gap-2 text-sm font-semibold"><Activity size={16} aria-hidden /> {t('Quota phiên', 'Session quota')}</span>
+        <button className="icon-button" type="button" aria-label={t('Làm mới quota', 'Refresh quota')} disabled={state === 'loading'}
           onClick={() => { setState('loading'); setRefresh(value => value + 1); }}>
           <RefreshCw size={15} aria-hidden />
         </button>
       </div>
       {typeof state === 'object' ? (
         <dl className="quota-metrics">
-          <div><dt>Lượt còn lại trong giờ</dt><dd>{state.hourlyRemaining}<span> / {state.hourlyLimit}</span></dd></div>
-          <div><dt>Job đang hoạt động</dt><dd>{state.activeUsed}<span> / {state.activeLimit}</span></dd></div>
+          <div><dt>{t('Lượt còn lại trong giờ', 'Requests left this hour')}</dt><dd>{state.hourlyRemaining}<span> / {state.hourlyLimit}</span></dd></div>
+          <div><dt>{t('Job đang hoạt động', 'Active jobs')}</dt><dd>{state.activeUsed}<span> / {state.activeLimit}</span></dd></div>
         </dl>
-      ) : <p role="status" className="quota-message">{state === 'loading' ? 'Đang kiểm tra phiên…' : 'Chưa đọc được quota phiên.'}</p>}
+      ) : <p role="status" className="quota-message">{state === 'loading' ? t('Đang kiểm tra phiên…', 'Checking session…') : t('Chưa đọc được quota phiên.', 'Session quota unavailable.')}</p>}
     </aside>
   );
 }

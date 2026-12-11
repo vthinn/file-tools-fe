@@ -37,14 +37,15 @@ test('hub searches without accents, filters, shows experiments and remembers ope
   }
 });
 
-test('header opens three tool groups and Tất cả công cụ returns to the MediaKit hub', async () => {
+test('sidebar opens three tool groups and Tất cả công cụ returns to the MediaKit hub', async () => {
   const browser = await launch();
   try {
     const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
     page.setDefaultTimeout(6000);
     await page.goto(base);
     const header = page.getByRole('banner');
-    const navigation = header.getByRole('navigation');
+    const navigation = page.getByRole('navigation');
+    const menu = page.getByRole('button', { name: 'Menu công cụ' });
     assert.deepEqual(await navigation.getByRole('link').allTextContents(), ['Tất cả công cụ', 'Công cụ PDF', 'Công cụ Video', 'Chuyển đổi định dạng']);
     assert.equal(await page.title(), 'MediaKit');
     await header.getByRole('link', { name: 'MediaKit', exact: true }).waitFor();
@@ -61,10 +62,12 @@ test('header opens three tool groups and Tất cả công cụ returns to the Me
     assert.equal(await page.getByRole('link', { name: /Ghép PDF.*Ghép nhiều/ }).count(), 0);
 
     await page.setViewportSize({ width: 390, height: 844 });
+    await menu.click();
     const video = navigation.getByRole('link', { name: 'Công cụ Video', exact: true });
     await video.click();
     await page.getByRole('heading', { level: 1, name: 'Công cụ Video' }).waitFor();
     assert.deepEqual((await page.locator('.hub-card h3').allTextContents()).filter(title => title !== 'Chuyển sang MP4' && title !== 'Ghép Video' && title !== 'Xoay Video' && title !== 'Tắt tiếng Video' && title !== 'Đổi khung hình' && title !== 'Trích xuất âm thanh'), ['Cắt Video', 'Nén Video']);
+    await menu.click();
     assert.equal(await video.getAttribute('aria-current'), 'page');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.getByRole('link', { name: /Cắt Video.*Xem trước/ }).click();
@@ -75,6 +78,7 @@ test('header opens three tool groups and Tất cả công cụ returns to the Me
     const home = navigation.getByRole('link', { name: 'Tất cả công cụ', exact: true });
     await home.click();
     await page.getByRole('heading', { level: 1, name: 'Tất cả công cụ' }).waitFor();
+    await menu.click();
     assert.equal(await home.getAttribute('aria-current'), 'page');
     assert.equal(await navigation.getByRole('link', { name: 'Công cụ Video' }).getAttribute('aria-current'), null);
     await page.getByRole('link', { name: /Ghép PDF.*Ghép nhiều/ }).waitFor();

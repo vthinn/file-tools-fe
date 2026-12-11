@@ -1,3 +1,4 @@
+import { getLocale } from '../../../i18n/server';
 import { strongCompressionEnabled } from '../../../features/job-runtime/backend';
 import MarkEditor from '../../../features/pdf-marks/editor';
 import { isMarkTool, markTools } from '../../../features/pdf-marks/tools';
@@ -16,6 +17,7 @@ export function generateStaticParams() {
 
 export default async function ToolPage({ params }: { params: Promise<{ tool: string }> }) {
   const { tool } = await params;
+  const english = tool === 'merge' && await getLocale() === 'en';
   if (isMarkTool(tool)) {
     return (
       <>
@@ -49,8 +51,8 @@ export default async function ToolPage({ params }: { params: Promise<{ tool: str
 
   return (
     <>
-      <h1 className="headline">{tools[tool].title}</h1>
-      <p className="intro">{tools[tool].description}</p>
+      <h1 className="headline">{english ? 'Merge PDF' : tools[tool].title}</h1>
+      <p className="intro">{english ? 'Combine PDF files in the order you choose.' : tools[tool].description}</p>
       <PdfTool key={tool} tool={tool} />
     </>
   );

@@ -1,5 +1,7 @@
 'use client';
 
+import { useLanguage } from '../../i18n/client';
+
 import type { PointerEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { ToolWorkspace } from '../../components/tool-workspace';
@@ -7,6 +9,17 @@ import { ensureJobSession, sessionHint } from '../job-runtime/session-client';
 import { audioOutputs, BYTES_PER_MB, validTargetBytes, MAX_MERGE_CLIPS, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, MIN_TRIM_SECONDS, MP4_SOURCE_FORMATS, ROTATION_ANGLES, VIDEO_FRAMES, reframeGeometry, mp4SourceFormat, presets, validRange } from './contract';
 import { videoToolNames } from './tool-names';
 import type { AudioFormat, ReframeOptions, VideoAspect, Preset, VideoOptions, VideoStatus } from './contract';
+
+const englishJobStates = {
+  queued: 'Queued', running: 'Processing video…', ready: 'Your video is ready.',
+  failed: 'Video processing failed.', expired: 'The job has expired.', cancelled: 'Job cancelled.',
+};
+
+const englishVideoMessages: Record<string, string> = {
+  'Đang tải video lên…': 'Uploading video…',
+  'Đang hủy…': 'Cancelling…',
+  'Đang chuẩn bị tải xuống…': 'Preparing download…',
+};
 
 const labels = {
   queued: 'Đang chờ xử lý…',
@@ -25,9 +38,24 @@ function fileSize(bytes: number) {
     : `${sizes.format(bytes / 1000)} KB`;
 }
 
+class VideoRequestError extends Error {
+  constructor(message: string, readonly english: string) {
+    super(message);
+  }
+}
+
 async function requestJson<T>(response: Response): Promise<T> {
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? 'Không thể kết nối với dịch vụ video.');
+  if (!response.ok) {
+    const { limit, limitMB } = data.errorParams ?? {};
+    const messages: Record<string, string> = {
+      QUOTA_ACTIVE_LIMIT: `This session already has ${limit ?? 2} active jobs. Wait for one to finish.`,
+      QUOTA_HOURLY_LIMIT: `This session has reached its limit of ${limit ?? 12} uploads per hour.`,
+      VIDEO_TOO_LARGE: `Video exceeds the ${limitMB ?? 250} MB limit.`,
+    };
+    throw new VideoRequestError(data.error ?? 'Không thể kết nối với dịch vụ video.',
+      messages[data.errorCode] ?? 'The video request could not be completed.');
+  }
   return data;
 }
 
@@ -36,6 +64,7 @@ function createToken() {
 }
 
 export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
+  const { t } = useLanguage();
   const reframing = tool === 'reframe';
   const [frame, setFrame] = useState<ReframeOptions>({
     tool: 'reframe', aspect: '16:9', mode: 'fit', anchorX: 0.5, anchorY: 0.5,
@@ -71,7 +100,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
   const [targetMB, setTargetMB] = useState('10');
   const [status, setStatus] = useState<VideoStatus | null>(null);
   const [busy, setBusy] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<string | VideoRequestError>('');
   const pending = status?.state === 'queued' || status?.state === 'running';
   const locked = pending || Boolean(busy);
   const targeting = tool === 'compress' && preset === 'target';
@@ -267,7 +296,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
       const { expiresAt } = await requestJson<{ expiresAt: number }>(response);
       setStatus({ state: 'queued', expiresAt });
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Không thể tải video lên.');
+      setError(reason instanceof VideoRequestError ? reason : reason instanceof Error ? reason.message : 'Không thể tải video lên.');
     } finally {
       setBusy('');
     }
@@ -281,7 +310,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
       }));
       setStatus(result);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Không thể hủy job.');
+      setError(reason instanceof VideoRequestError ? reason : reason instanceof Error ? reason.message : 'Không thể hủy job.');
     } finally { setBusy(''); }
   }
 
@@ -303,7 +332,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Không thể tải kết quả.');
+      setError(reason instanceof VideoRequestError ? reason : reason instanceof Error ? reason.message : 'Không thể tải kết quả.');
     } finally { setBusy(''); }
   }
 
@@ -347,7 +376,7 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
             onLostPointerCapture={() => { frameDrag.current = null; }}>
             <video key={preview} ref={player} src={preview} controls={!rotating && !reframing} muted={muting && mutePreview}
               playsInline preload="metadata" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
-              aria-label="Xem trước video nguồn" className={rotating ? 'absolute left-1/2 top-1/2 max-w-none object-contain' : reframing ? 'absolute max-w-none' : 'workspace-video'}
+              aria-label={t('Xem trước video nguồn', 'Source video preview')} className={rotating ? 'absolute left-1/2 top-1/2 max-w-none object-contain' : reframing ? 'absolute max-w-none' : 'workspace-video'}
               style={rotating ? {
                 width: quarterTurn ? `${100 / previewAspect}%` : '100%',
                 height: quarterTurn ? `${100 * previewAspect}%` : '100%',
@@ -526,27 +555,27 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
         </fieldset>
       ) : (
         <fieldset disabled={locked} className="grid gap-2">
-          <legend className="mb-2 text-sm font-medium">Mức nén</legend>
+          <legend className="mb-2 text-sm font-medium">{t('Mức nén', 'Compression mode')}</legend>
           {(Object.keys(presets) as Preset[]).map(id => (
             <label key={id} className="video-option">
               <input type="radio" name="preset" value={id}
                 checked={preset === id} onChange={() => { resetJob(); setPreset(id); }} />
-              <span className="font-semibold">{presets[id].title}</span>
-              <span>{presets[id].description}</span>
+              <span className="font-semibold">{t(presets[id].title, id === 'quality' ? 'Keep quality' : 'Smaller file')}</span>
+              <span>{t(presets[id].description, id === 'quality' ? 'Keep the original resolution and prioritize detail.' : 'Use stronger compression with a 720p limit.')}</span>
             </label>
           ))}
           {targetEnabled && (
             <label className="video-option">
               <input type="radio" name="preset" value="target" checked={targeting}
                 onChange={() => { resetJob(); setPreset('target'); }} />
-              <span className="font-semibold">Theo dung lượng mục tiêu</span>
-              <span>Đặt kích thước tối đa cho video tải xuống.</span>
+              <span className="font-semibold">{t('Theo dung lượng mục tiêu', 'Target file size')}</span>
+              <span>{t('Đặt kích thước tối đa cho video tải xuống.', 'Set the maximum download size.')}</span>
             </label>
           )}
           {targeting && (
             <div className="grid gap-2">
               <label className="grid gap-1">
-                Dung lượng tối đa (MB)
+                {t('Dung lượng tối đa (MB)', 'Maximum size (MB)')}
                 <input className="rounded-lg border border-line bg-canvas px-3 py-2" type="number" min={1} max={250} step={1} inputMode="numeric"
                   value={targetMB} onChange={event => { resetJob(); setTargetMB(event.target.value); }} />
               </label>
@@ -556,21 +585,21 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
                     onClick={() => { resetJob(); setTargetMB(String(mb)); }}>{mb} MB</button>
                 ))}
               </div>
-              <p role="status">{!validTarget ? 'Nhập số nguyên từ 1 đến 250 MB.'
-                : alreadyFits ? 'Video đã vừa dung lượng mục tiêu. Bạn có thể dùng tệp gốc.'
-                : `Tệp nguồn ${file ? fileSize(file.size) : 'chưa chọn'} · Mục tiêu tối đa ${fileSize(targetBytes)}`}</p>
+              <p role="status">{!validTarget ? t('Nhập số nguyên từ 1 đến 250 MB.', 'Enter a whole number from 1 to 250 MB.')
+                : alreadyFits ? t('Video đã vừa dung lượng mục tiêu. Bạn có thể dùng tệp gốc.', 'The original already fits the target size.')
+                : `${t('Tệp nguồn', 'Source')} ${file ? fileSize(file.size) : t('chưa chọn', 'not selected')} · ${t('Mục tiêu tối đa', 'Maximum target')} ${fileSize(targetBytes)}`}</p>
             </div>
           )}
         </fieldset>
       )}
       action={{
-        label: videoToolNames[tool],
+        label: tool === 'compress' ? t(videoToolNames.compress, 'Compress video') : videoToolNames[tool],
         disabled: !file || locked || (targeting && (!targetEnabled || !validTarget || alreadyFits)) || (rotating && degrees === 0) || (reframing && !!aspect && !geometry) || duration > MAX_VIDEO_SECONDS + 0.01 ||
           (merging && (clips.length < 2 || totalDuration > MAX_VIDEO_SECONDS + 0.01)),
         onClick: () => void submit(),
       }}
       progress={busy || (status && status.state !== 'ready') ? {
-        label: busy || status?.error || (status ? labels[status.state] : ''),
+        label: busy ? t(busy, englishVideoMessages[busy] ?? busy) : status?.error || (status ? t(labels[status.state], englishJobStates[status.state]) : ''),
         working: pending || Boolean(busy),
         percent: status?.state === 'running' ? status.progress : undefined,
         error: !busy && status?.state === 'failed',
@@ -578,16 +607,16 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
         cancelDisabled: Boolean(busy),
       } : undefined}
       result={status?.state === 'ready' ? {
-        title: extracting ? 'Âm thanh đã sẵn sàng.' : labels.ready,
+        title: extracting ? 'Âm thanh đã sẵn sàng.' : t(labels.ready, 'Your video is ready.'),
         summary: result?.inputHadAudio === false ? 'Video nguồn đã không có âm thanh.' : result ? `${tool === 'compress' && reduction > 0 ? `Giảm ${reduction}% · ` : ''}${fileSize(result.inputBytes)} → ${fileSize(result.outputBytes)}${targeting ? ` · Mục tiêu ${fileSize(targetBytes)}` : ''}${tool === 'compress' && result.outputBytes >= result.inputBytes ? ' · Kết quả không nhỏ hơn bản gốc.' : ''}` : undefined,
         expiresAt: status.expiresAt,
-        downloadLabel: `Tải ${extracting ? audioFormat.toUpperCase() : 'MP4'}`,
+        downloadLabel: `${t('Tải', 'Download')} ${extracting ? audioFormat.toUpperCase() : 'MP4'}`,
         onDownload: () => void download(),
         onReset: () => { resetJob(); setClips([]); setClipDurations(new Map()); setFile(null); setDegrees(0); setSourceSize(null); setMutePreview(true); setPlaying(false); setDuration(0); setStart('0'); setEnd(''); },
         disabled: Boolean(busy),
       } : undefined}
-      error={error}
-      note={<>Video được tải lên để xử lý. {sessionHint}</>}
+      error={error instanceof VideoRequestError ? t(error.message, error.english) : error}
+      note={t(`Video được tải lên để xử lý. ${sessionHint}`, 'Video is uploaded for processing. Each session supports two active jobs and 12 uploads per hour.')}
     />
   );
 }

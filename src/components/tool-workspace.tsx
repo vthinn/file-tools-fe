@@ -1,5 +1,7 @@
 'use client';
 
+import { useLanguage } from '../i18n/client';
+
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AlertCircle, Check, Clock3, Download, FileUp, RotateCcw, X } from 'lucide-react';
@@ -17,10 +19,11 @@ type DropzoneProps = {
 };
 
 export function ToolDropzone({ accept, hint, inputLabel, files, onFiles, disabled, multiple, pasteImages, replaceLabel = 'Đổi tệp' }: DropzoneProps) {
+  const { t } = useLanguage();
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   return (
-    <div className="workspace-dropzone" data-dragging={dragging} aria-label="Khu vực chọn tệp"
+    <div className="workspace-dropzone" data-dragging={dragging} aria-label={t('Khu vực chọn tệp', 'File picker')}
       onDragOver={event => {
         if (!event.dataTransfer.types.includes('Files')) return;
         event.preventDefault();
@@ -48,7 +51,7 @@ export function ToolDropzone({ accept, hint, inputLabel, files, onFiles, disable
         }} />
       <span className="workspace-upload-icon"><FileUp size={24} strokeWidth={1.75} aria-hidden /></span>
       <button className="action" type="button" disabled={disabled} onClick={() => input.current?.click()}>
-        {files.length ? replaceLabel : 'Chọn tệp'}
+        {files.length ? (replaceLabel === 'Đổi tệp' ? t('Đổi tệp', 'Replace file') : replaceLabel) : t('Chọn tệp', 'Choose file')}
       </button>
       <p>{hint}</p>
       {!!files.length && <p className="workspace-file-name">{files.join(', ')}</p>}
@@ -78,6 +81,7 @@ export type WorkspaceResult = {
 };
 
 function ResultCard({ title, summary, expiresAt, downloadLabel, onDownload, downloadLink, nextAction, onReset, disabled }: WorkspaceResult) {
+  const { t } = useLanguage();
   const [remaining, setRemaining] = useState<number>();
   useEffect(() => {
     if (expiresAt === undefined) return;
@@ -89,13 +93,13 @@ function ResultCard({ title, summary, expiresAt, downloadLabel, onDownload, down
   const countdown = remaining === undefined ? undefined :
     [Math.floor(remaining / 60), remaining % 60].map(n => String(n).padStart(2, '0')).join(':');
 
-  return <section className="workspace-result" aria-label="Kết quả xử lý">
+  return <section className="workspace-result" aria-label={t('Kết quả xử lý', 'Result')}>
     <div className="workspace-result-info">
       <span className="workspace-success-icon"><Check size={20} aria-hidden /></span>
       <div>
         <h2>{title}</h2>
         {summary && <p>{summary}</p>}
-        {countdown && <p className="workspace-expiry"><Clock3 size={14} aria-hidden /> Hết hạn tải sau {countdown}</p>}
+        {countdown && <p className="workspace-expiry"><Clock3 size={14} aria-hidden /> {t('Hết hạn tải sau', 'Download expires in')} {countdown}</p>}
       </div>
     </div>
     <div className="flex flex-wrap gap-2">
@@ -110,7 +114,7 @@ function ResultCard({ title, summary, expiresAt, downloadLabel, onDownload, down
         {nextAction.label}
       </button>}
       <button type="button" className="action secondary" disabled={disabled} onClick={onReset}>
-        <RotateCcw size={16} aria-hidden /> Làm tiếp tệp khác
+        <RotateCcw size={16} aria-hidden /> {t('Làm tiếp tệp khác', 'Start over')}
       </button>
     </div>
   </section>;
@@ -131,6 +135,7 @@ type ToolWorkspaceProps = {
 };
 
 export function ToolWorkspace({ dropzone, preview, settings, action, secondaryAction, progress, result, error, note }: ToolWorkspaceProps) {
+  const { t } = useLanguage();
   const percent = progress?.percent;
   const hasPercent = typeof percent === 'number' && Number.isFinite(percent);
   const value = hasPercent ? Math.min(100, Math.max(0, Math.round(percent))) : undefined;
@@ -138,25 +143,25 @@ export function ToolWorkspace({ dropzone, preview, settings, action, secondaryAc
     <div className="tool-workspace">
       <ToolDropzone {...dropzone} />
       {!!dropzone.files.length && (preview || settings) && <div className="workspace-split">
-        {preview && <section className="workspace-pane" aria-label="Xem trước">
-          <h2>Xem trước</h2>
+        {preview && <section className="workspace-pane" aria-label={t('Xem trước', 'Preview')}>
+          <h2>{t('Xem trước', 'Preview')}</h2>
           {preview}
         </section>}
-        {settings && <section className="workspace-pane" aria-label="Tùy chọn">
-          <h2>Tùy chọn</h2>
+        {settings && <section className="workspace-pane" aria-label={t('Tùy chọn', 'Options')}>
+          <h2>{t('Tùy chọn', 'Options')}</h2>
           {settings}
         </section>}
       </div>}
-      {progress && <section className="workspace-progress" aria-label="Trạng thái xử lý">
+      {progress && <section className="workspace-progress" aria-label={t('Trạng thái xử lý', 'Job status')}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p role={progress.error ? 'alert' : 'status'} className={progress.error ? 'text-danger' : undefined}>
             {progress.label}
           </p>
           {progress.onCancel && <button className="action secondary" type="button" disabled={progress.cancelDisabled}
-            onClick={progress.onCancel}><X size={16} aria-hidden /> Hủy job</button>}
+            onClick={progress.onCancel}><X size={16} aria-hidden /> {t('Hủy job', 'Cancel job')}</button>}
         </div>
         {progress.working && <div className="workspace-progress-bar">
-          <progress aria-label="Tiến trình xử lý" max={100} value={value} />
+          <progress aria-label={t('Tiến trình xử lý', 'Job progress')} max={100} value={value} />
           {hasPercent && <span>{value}%</span>}
         </div>}
       </section>}

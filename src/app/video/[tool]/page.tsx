@@ -1,3 +1,4 @@
+import { getLocale } from '../../../i18n/server';
 import { connection } from 'next/server';
 import { backendRequest } from '../../../features/job-runtime/backend';
 import { notFound } from 'next/navigation';
@@ -11,6 +12,7 @@ function isVideoTool(value: string): value is keyof typeof videoTools {
 
 export default async function VideoPage({ params }: { params: Promise<{ tool: string }> }) {
   const { tool } = await params;
+  const english = tool === 'compress' && await getLocale() === 'en';
   if (!isVideoTool(tool)) notFound();
   const feature = tool === 'extract-audio' ? 'videoAudioExtract' : tool === 'reframe' ? 'videoReframe' : tool === 'merge' ? 'videoMerge' : tool === 'convert-mp4' ? 'videoConvert'
     : tool === 'rotate' || tool === 'mute' ? 'videoEdits' : undefined;
@@ -23,8 +25,8 @@ export default async function VideoPage({ params }: { params: Promise<{ tool: st
   }
   return (
     <>
-      <h1 className="headline">{videoToolNames[tool]}</h1>
-      <p className="intro">{videoTools[tool].description}</p>
+      <h1 className="headline">{english ? 'Compress video' : videoToolNames[tool]}</h1>
+      <p className="intro">{english ? 'Reduce the size of an MP4 video.' : videoTools[tool].description}</p>
       <VideoTool key={tool} tool={tool} />
     </>
   );
