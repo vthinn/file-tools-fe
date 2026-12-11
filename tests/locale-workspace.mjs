@@ -8,6 +8,7 @@ const base = process.env.TEST_BASE_URL ?? 'http://localhost:3000';
 const launch = () => chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 
 async function change(page, name, locale) {
+  await page.getByRole('button', { name: /^(Ngôn ngữ|Language) \(/ }).click();
   await page.getByRole('button', { name, exact: true }).click();
   await page.waitForFunction(value => document.documentElement.lang === value, locale);
 }
@@ -39,10 +40,8 @@ test('locale survives reload and keeps PDF files and order in the same workspace
     await page.getByRole('link', { name: 'All tools', exact: true }).click();
     await page.getByRole('region', { name: 'Recently used tools' }).getByRole('link', { name: 'Merge PDF' }).waitFor();
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole('button', { name: 'Tools menu' }).click();
     await change(page, 'Tiếng Việt', 'vi');
-    await page.keyboard.press('Escape');
-    assert.equal(await page.getByRole('button', { name: 'Menu công cụ' }).getAttribute('aria-expanded'), 'false');
+    assert.equal(await page.getByRole('button', { name: /^(Ngôn ngữ|Language) \(/ }).getAttribute('aria-expanded'), 'false');
   } finally { await browser.close(); }
 });
 
@@ -124,5 +123,52 @@ test('legacy, unknown and unavailable invite errors follow the current language'
     await page.getByText('Không thể xác minh mã mời.', { exact: true }).waitFor();
     await change(page, 'English', 'en');
     await page.getByText('Could not verify the invite code.', { exact: true }).waitFor();
+  } finally { await browser.close(); }
+});
+
+test('header language picker opens on desktop hover and mobile tap', async () => {
+  const browser = await launch();
+  try {
+    const desktop = await browser.newPage({ viewport: { width: 1360, height: 900 } });
+    await desktop.goto(base);
+    const desktopHeader = desktop.getByRole('banner');
+    const trigger = desktopHeader.getByRole('button', { name: 'Ngôn ngữ (Tiếng Việt)' });
+    assert.match(await trigger.textContent(), /🇻🇳.*Tiếng Việt/);
+    await trigger.hover();
+    const english = desktopHeader.getByRole('button', { name: 'English', exact: true });
+    await english.waitFor();
+    assert.match(await english.textContent(), /🇬🇧.*English/);
+    const menu = desktopHeader.getByRole('group', { name: 'Ngôn ngữ' });
+    const triggerBox = await trigger.boundingBox();
+    const menuBox = await menu.boundingBox();
+    assert.equal(menuBox.width, triggerBox.width);
+    assert.equal(menuBox.x, triggerBox.x);
+    const brandBox = await desktopHeader.getByRole('link', { name: 'MediaKit' }).boundingBox();
+    const navBox = await desktopHeader.getByRole('navigation').boundingBox();
+    assert.ok(navBox.x - (brandBox.x + brandBox.width) > triggerBox.x - (navBox.x + navBox.width));
+    await desktopHeader.getByRole('link', { name: 'MediaKit' }).hover();
+    await english.waitFor({ state: 'hidden' });
+    await trigger.focus();
+    await desktop.keyboard.press('Enter');
+    await english.waitFor();
+    await desktop.keyboard.press('Escape');
+    await english.waitFor({ state: 'hidden' });
+    assert.equal(await trigger.evaluate(button => button === document.activeElement), true);
+
+    const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    await mobile.goto(base);
+    const mobileHeader = mobile.getByRole('banner');
+    await mobileHeader.getByRole('navigation').getByRole('link', { name: 'Công cụ PDF' }).tap();
+    await mobile.waitForURL('**/cong-cu/pdf');
+    await mobileHeader.getByRole('button', { name: 'Ngôn ngữ (Tiếng Việt)' }).tap();
+    const mobileMenu = mobileHeader.getByRole('group', { name: 'Ngôn ngữ' });
+    const mobileTrigger = mobileHeader.getByRole('button', { name: 'Ngôn ngữ (Tiếng Việt)' });
+    assert.equal((await mobileMenu.boundingBox()).width, (await mobileTrigger.boundingBox()).width);
+    await mobileHeader.getByRole('button', { name: 'English', exact: true }).tap();
+    await mobileHeader.getByRole('button', { name: 'Language (English)' }).waitFor();
+    assert.ok(mobile.url().endsWith('/cong-cu/pdf'));
+    assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await mobile.reload();
+    assert.equal(await mobile.locator('html').getAttribute('lang'), 'en');
   } finally { await browser.close(); }
 });

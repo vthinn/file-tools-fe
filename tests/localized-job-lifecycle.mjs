@@ -23,6 +23,7 @@ async function errorResponse(response, status, code) {
 }
 
 async function locale(page, lang) {
+  await page.getByRole('button', { name: /^(Ngôn ngữ|Language) \(/ }).click();
   await page.getByRole('button', { name: lang === 'en' ? 'English' : 'Tiếng Việt', exact: true }).click();
   await page.waitForFunction(value => document.documentElement.lang === value, lang);
 }

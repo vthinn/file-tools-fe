@@ -10,6 +10,11 @@ const video = process.env.TEST_VIDEO;
 const launch = () => chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const widths = [1360, 390];
 
+async function switchToEnglish(page) {
+  await page.getByRole('button', { name: /^(Ngôn ngữ|Language) \(/ }).click();
+  await page.getByRole('button', { name: 'English', exact: true }).click();
+}
+
 test('all 29 workspaces open in Vietnamese and English on desktop and mobile', {
   skip: !(fixtures && video) && 'Set TEST_LOCALE_FIXTURES and TEST_VIDEO',
 }, async () => {
@@ -24,7 +29,7 @@ test('all 29 workspaces open in Vietnamese and English on desktop and mobile', {
     for (const locale of ['vi', 'en']) {
       await page.setViewportSize({ width: 1360, height: 900 });
       await page.goto(base);
-      if (locale === 'en') await page.getByRole('button', { name: 'English', exact: true }).click();
+      if (locale === 'en') await switchToEnglish(page);
       await page.waitForFunction(value => window.document.documentElement.lang === value, locale);
       const cards = page.locator('.hub-grid .hub-card');
       await page.waitForFunction(() => window.document.querySelectorAll('.hub-grid .hub-card').length === 29);
@@ -83,7 +88,7 @@ test('search accepts accented Vietnamese, unaccented Vietnamese and English in b
     await page.goto(base);
     for (const locale of ['vi', 'en']) {
       await page.setViewportSize({ width: 1360, height: 900 });
-      if (locale === 'en') await page.getByRole('button', { name: 'English', exact: true }).click();
+      if (locale === 'en') await switchToEnglish(page);
       await page.waitForFunction(value => document.documentElement.lang === value, locale);
       for (const width of widths) {
         await page.setViewportSize({ width, height: 900 });
@@ -104,7 +109,7 @@ test('English UI recognizes Vietnamese text and reports the wrong PDF password i
   try {
     const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
     await page.goto(base + '/ocr');
-    await page.getByRole('button', { name: 'English', exact: true }).click();
+    await switchToEnglish(page);
     await page.waitForFunction(() => document.documentElement.lang === 'en');
     const encoded = await page.evaluate(() => {
       const canvas = document.createElement('canvas');
