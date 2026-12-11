@@ -112,7 +112,7 @@ export function ToolHub({ group }: { group?: ToolGroup } = {}) {
       </section>
 
       {showRecent && <section className="hub-recent" aria-labelledby="hub-recent">
-        <h2 id="hub-recent"><Clock3 size={17} aria-hidden /> Công cụ dùng gần đây</h2>
+        <h2 id="hub-recent"><Clock3 size={17} aria-hidden /> {t('Công cụ dùng gần đây', 'Recently used tools')}</h2>
         <div className="flex flex-wrap gap-2">
           {recentlyUsed.map(tool => <Link key={tool.href} href={tool.href} onClick={() => remember(tool.href)}>
             {t(tool.title, englishTools[tool.href]?.[0] ?? tool.title)}<ArrowRight size={13} aria-hidden />

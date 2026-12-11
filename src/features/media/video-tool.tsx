@@ -585,7 +585,12 @@ export default function VideoTool({ tool }: { tool: VideoOptions['tool'] }) {
       } : undefined}
       result={status?.state === 'ready' ? {
         title: extracting ? m("Âm thanh đã sẵn sàng.") : t(labels.ready, 'Your video is ready.'),
-        summary: result?.inputHadAudio === false ? m("Video nguồn đã không có âm thanh.") : result ? `${tool === 'compress' && reduction > 0 ? `Giảm ${reduction}% · ` : ''}${fileSize(result.inputBytes)} → ${fileSize(result.outputBytes)}${targeting ? ` · Mục tiêu ${fileSize(targetBytes)}` : ''}${tool === 'compress' && result.outputBytes >= result.inputBytes ? m("· Kết quả không nhỏ hơn bản gốc.") : ''}` : undefined,
+        summary: result?.inputHadAudio === false ? m("Video nguồn đã không có âm thanh.") : result ? [
+          tool === 'compress' && reduction > 0 ? t(`Giảm ${reduction}%`, `${reduction}% smaller`) : null,
+          `${fileSize(result.inputBytes)} → ${fileSize(result.outputBytes)}`,
+          targeting ? t(`Mục tiêu ${fileSize(targetBytes)}`, `Target ${fileSize(targetBytes)}`) : null,
+          tool === 'compress' && result.outputBytes >= result.inputBytes ? t('Kết quả không nhỏ hơn bản gốc.', 'The result is not smaller than the original.') : null,
+        ].filter(Boolean).join(' · ') : undefined,
         expiresAt: status.expiresAt,
         downloadLabel: `${t('Tải', 'Download')} ${extracting ? audioFormat.toUpperCase() : 'MP4'}`,
         onDownload: () => void download(),

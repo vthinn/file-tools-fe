@@ -1,5 +1,6 @@
 import type { Locale } from './locale';
 import { translateMessage } from './messages';
+import { mediaErrors } from '../features/media/contract';
 
 type ApiError = { error?: string; errorCode?: string; errorParams?: Record<string, unknown> };
 
@@ -39,6 +40,11 @@ const messages = {
   JOB_FINISHED: ['Job đã kết thúc.', 'This job has already finished.'],
 } satisfies Record<string, [string, string]>;
 
+const videoInputErrors = {
+  VIDEO_FORMAT: mediaErrors.format,
+  VIDEO_LIMITS: mediaErrors.limits,
+} as const;
+
 const generic: Record<string, [string, string]> = {
   BAD_REQUEST: ['Yêu cầu không hợp lệ.', 'Invalid request.'],
   SESSION_REQUIRED: ['Phiên chưa được xác thực.', 'The session could not be verified.'],
@@ -67,6 +73,17 @@ export function translateIssue(locale: Locale, issue: Issue): string {
 
   if (locale === 'vi' && error) return error;
   if (code && Object.hasOwn(messages, code)) return messages[code as keyof typeof messages][locale === 'vi' ? 0 : 1];
+
+  if (code && Object.hasOwn(videoInputErrors, code)) {
+    const message = translateMessage(locale, videoInputErrors[code as keyof typeof videoInputErrors]);
+    const clip = numericParam(errorParams, 'clipIndex');
+    return clip ? `Clip ${clip} — ${message}` : message;
+  }
+  const limitMinutes = numericParam(errorParams, 'limitMinutes');
+  if (code === 'VIDEO_MERGE_DURATION' && limitMinutes) {
+    return locale === 'vi' ? `Tổng thời lượng ghép vượt quá ${limitMinutes} phút.`
+      : `The combined video duration exceeds ${limitMinutes} minutes.`;
+  }
 
   const limit = numericParam(errorParams, 'limit');
   if (code === 'QUOTA_ACTIVE_LIMIT' && limit) {

@@ -16,7 +16,9 @@ test('locale survives reload and keeps PDF files and order in the same workspace
   const browser = await launch();
   try {
     const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
-    await page.goto(base + '/pdf/merge');
+    await page.goto(base);
+    await page.locator('.hub-grid a[href="/pdf/merge"]').click();
+    await page.waitForURL('**/pdf/merge');
     assert.equal(await page.locator('html').getAttribute('lang'), 'vi');
     const pdf = await PDFDocument.create();
     pdf.addPage();
@@ -34,11 +36,36 @@ test('locale survives reload and keeps PDF files and order in the same workspace
     assert.equal((await PDFDocument.load(await readFile(await (await downloaded).path()))).getPageCount(), 2);
     await page.reload();
     assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+    await page.getByRole('link', { name: 'All tools', exact: true }).click();
+    await page.getByRole('region', { name: 'Recently used tools' }).getByRole('link', { name: 'Merge PDF' }).waitFor();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole('button', { name: 'Tools menu' }).click();
     await change(page, 'Tiếng Việt', 'vi');
     await page.keyboard.press('Escape');
     assert.equal(await page.getByRole('button', { name: 'Menu công cụ' }).getAttribute('aria-expanded'), 'false');
+  } finally { await browser.close(); }
+});
+
+test('compression result localizes reduction and target when the language changes', async () => {
+  const browser = await launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
+    const expiresAt = Date.now() + 60_000;
+    await page.route('**/api/capabilities', route => route.fulfill({ json: { videoTargetCompression: true } }));
+    await page.route('**/api/session', route => route.fulfill({ json: { ready: true } }));
+    await page.route(/\/api\/video(?:\?|$)/, route => route.request().method() === 'POST'
+      ? route.fulfill({ status: 202, json: { expiresAt } })
+      : route.fulfill({ json: { state: 'ready', expiresAt, result: { inputBytes: 2_000_000, outputBytes: 800_000 } } }));
+    await page.goto(base + '/video/compress');
+    await page.locator('input[type=file]').setInputFiles({
+      name: 'sample.mp4', mimeType: 'video/mp4', buffer: Buffer.alloc(2_000_000),
+    });
+    await page.getByRole('radio', { name: /Theo dung lượng mục tiêu/ }).check();
+    await page.getByRole('spinbutton', { name: 'Dung lượng tối đa (MB)' }).fill('1');
+    await page.getByRole('button', { name: 'Nén Video', exact: true }).click();
+    await page.getByText(/Giảm 60%.*Mục tiêu 1 MB/).waitFor();
+    await change(page, 'English', 'en');
+    await page.getByText(/60% smaller.*Target 1 MB/).waitFor();
   } finally { await browser.close(); }
 });
 
