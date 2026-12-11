@@ -9,10 +9,6 @@ function isVideoTool(value: string): value is keyof typeof videoTools {
   return Object.hasOwn(videoTools, value);
 }
 
-export function generateStaticParams() {
-  return [{ tool: 'trim' }, { tool: 'compress' }];
-}
-
 export default async function VideoPage({ params }: { params: Promise<{ tool: string }> }) {
   const { tool } = await params;
   if (!isVideoTool(tool)) notFound();

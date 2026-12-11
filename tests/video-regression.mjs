@@ -10,11 +10,11 @@ const launch = () => chromium.launch(
   process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {},
 );
 
-test('all seven video workspaces are discoverable and fit desktop and mobile', { skip: !video }, async () => {
+test('all eight video workspaces are discoverable and fit desktop and mobile', { skip: !video }, async () => {
   const browser = await launch();
   try {
     const page = await browser.newPage();
-    const tools = ['trim', 'compress', 'convert-mp4', 'merge', 'rotate', 'mute', 'reframe'];
+    const tools = ['trim', 'compress', 'convert-mp4', 'merge', 'rotate', 'mute', 'reframe', 'extract-audio'];
     for (const path of ['/', '/cong-cu/video']) {
       await page.goto(base + path);
       if (path === '/') await page.getByRole('button', { name: 'Công cụ Video', exact: true }).click();
