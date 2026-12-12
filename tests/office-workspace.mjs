@@ -39,7 +39,10 @@ async function convert(page, endpoint, filename, checkQuery = () => {}, sample) 
     if (request.method() !== 'GET') return route.continue();
     await page.unroute(statusUrl, checkPending);
     await progress.getByText('Đang chờ xử lý…', { exact: true }).waitFor();
-    assert.equal(await action.isDisabled(), true);
+    const indicator = progress.getByRole('progressbar');
+    await indicator.waitFor();
+    assert.equal(await indicator.getAttribute('value'), null);
+    assert.equal(await action.count(), 0);
     return route.continue();
   }
   const statusUrl = new URL(endpoint, base).href;
@@ -52,6 +55,7 @@ async function convert(page, endpoint, filename, checkQuery = () => {}, sample) 
   checkQuery(new URL(response.url()).searchParams);
   const result = page.getByRole('region', { name: 'Kết quả xử lý' });
   await result.getByText(/Hết hạn tải sau/).waitFor();
+  assert.equal(await page.getByRole('progressbar', { includeHidden: true }).count(), 0);
   const waiting = page.waitForEvent('download');
   await result.getByRole('button', { name: 'Tải PDF' }).click();
   const download = await waiting;
