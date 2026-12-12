@@ -1,5 +1,10 @@
 'use client';
 
+import { captureIssue, readApiJson } from '../../i18n/api-errors';
+import type { Issue } from '../../i18n/api-errors';
+
+import { useLanguage } from '../../i18n/client';
+
 import { useEffect, useRef, useState } from 'react';
 import { LanguageField } from '../ocr/source-preview';
 import type { OcrLanguage } from '../ocr/contract';
@@ -8,24 +13,19 @@ import { ensureJobSession } from '../job-runtime/session-client';
 import { MAX_XLSX_SOURCE_BYTES } from './contract';
 import type { XlsxStatus } from './contract';
 
-async function readJson<T>(response: Response): Promise<T> {
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? 'Không thể chuyển PDF sang Excel.');
-  return data;
-}
-
 const labels = {
   queued: 'Đang chờ xử lý…', running: 'Đang trích nội dung…', ready: 'Đã tạo Excel.',
   failed: 'Không thể chuyển đổi.', expired: 'Tệp đã hết hạn.',
 };
 
 export default function XlsxTool({ scan = false }: { scan?: boolean }) {
+  const { m, t } = useLanguage();
   const [language, setLanguage] = useState<OcrLanguage>('vie');
   const [pages, setPages] = useState('');
   const [file, setFile] = useState<File>();
   const [status, setStatus] = useState<XlsxStatus>();
   const [busy, setBusy] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<Issue>('');
   const token = useRef('');
   const pending = status?.state === 'queued' || status?.state === 'running';
   const expiresAt = status?.expiresAt;
@@ -38,7 +38,7 @@ export default function XlsxTool({ scan = false }: { scan?: boolean }) {
     const expiry = setTimeout(() => setStatus({ state: 'expired', expiresAt }), Math.max(0, expiresAt - Date.now()));
     async function poll() {
       try {
-        const next = await readJson<XlsxStatus>(await fetch(scan ? '/api/pdf-to-xlsx?mode=scan' : '/api/pdf-to-xlsx', {
+        const next = await readApiJson<XlsxStatus>(await fetch(scan ? '/api/pdf-to-xlsx?mode=scan' : '/api/pdf-to-xlsx', {
           headers: { 'X-Job-Token': token.current }, signal: controller.signal, cache: 'no-store',
         }));
         if (controller.signal.aborted) return;
@@ -63,11 +63,11 @@ export default function XlsxTool({ scan = false }: { scan?: boolean }) {
       await ensureJobSession();
       const query = new URLSearchParams({ pages });
       if (scan) { query.set('mode', 'scan'); query.set('language', language); }
-      const { expiresAt } = await readJson<{ expiresAt: number }>(await fetch('/api/pdf-to-xlsx?' + query, {
+      const { expiresAt } = await readApiJson<{ expiresAt: number }>(await fetch('/api/pdf-to-xlsx?' + query, {
         method: 'POST', body: file, headers: { 'X-Job-Token': token.current },
       }));
       setStatus({ state: 'queued', expiresAt });
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể gửi PDF.'); }
+    } catch (reason) { setError(captureIssue(reason, 'Không thể gửi PDF.')); }
     finally { setBusy(''); }
   }
 
@@ -75,14 +75,14 @@ export default function XlsxTool({ scan = false }: { scan?: boolean }) {
     setBusy('Đang chuẩn bị tệp…'); setError('');
     try {
       const response = await fetch(scan ? '/api/pdf-to-xlsx/result?mode=scan' : '/api/pdf-to-xlsx/result', { headers: { 'X-Job-Token': token.current } });
-      if (!response.ok) await readJson(response);
+      if (!response.ok) await readApiJson(response);
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
       link.href = url;
       link.download = 'pdf-sang-excel.xlsx';
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Không thể tải XLSX.'); }
+    } catch (reason) { setError(captureIssue(reason, 'Không thể tải XLSX.')); }
     finally { setBusy(''); }
   }
 
@@ -98,17 +98,16 @@ export default function XlsxTool({ scan = false }: { scan?: boolean }) {
       {scan && <LanguageField value={language} disabled={!!busy || pending} onChange={value => {
         setLanguage(value); setStatus(undefined); setError('');
       }} />}
-      <label className="conversion-field">Phạm vi trang
-        <input value={pages} disabled={!!busy || pending} placeholder="Tất cả, hoặc ví dụ 2-5"
+      <label className="conversion-field">{m("Phạm vi trang")}<input value={pages} disabled={!!busy || pending} placeholder={m("Tất cả, hoặc ví dụ 2-5")}
           onChange={event => { setPages(event.target.value); setStatus(undefined); setError(''); }} />
       </label>
     </div>}
-    action="Tạo Excel" submit={submit} downloadLabel="Tải XLSX" download={download}
-    summary={ready ? `${status.tables ?? 0} bảng` +
+    action={m("Tạo Excel")} submit={submit} downloadLabel={m("Tải XLSX")} download={download}
+    summary={ready ? t(`${status.tables ?? 0} bảng`, `${status.tables ?? 0} tables`) +
       (status.skipped ? ` · Bỏ qua ${status.skipped} vùng trống hoặc phức tạp` : '') +
       (status.review ? ` · ${status.review} ô trong sheet Cần rà soát` : '') : undefined}
     note={scan
-      ? 'PDF được gửi lên máy chủ. Tối đa 6 trang và 120 ô mỗi lượt. Hỗ trợ bảng có lưới rõ, mỗi ô một dòng.'
-      : 'PDF được gửi lên máy chủ. Tối đa 30 trang mỗi lượt. Hỗ trợ bảng có đường kẻ và lớp chữ. Mỗi bảng nằm trên một sheet, các ô được giữ dưới dạng văn bản.'}
+      ? m("PDF được gửi lên máy chủ. Tối đa 6 trang và 120 ô mỗi lượt. Hỗ trợ bảng có lưới rõ, mỗi ô một dòng.")
+      : m("PDF được gửi lên máy chủ. Tối đa 30 trang mỗi lượt. Hỗ trợ bảng có đường kẻ và lớp chữ. Mỗi bảng nằm trên một sheet, các ô được giữ dưới dạng văn bản.")}
   />;
 }

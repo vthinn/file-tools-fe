@@ -1,5 +1,10 @@
 'use client';
 
+import { captureIssue, readApiJson } from '../../i18n/api-errors';
+import type { Issue } from '../../i18n/api-errors';
+
+import { useLanguage } from '../../i18n/client';
+
 import { useEffect, useRef, useState } from 'react';
 import { ToolWorkspace } from '../../components/tool-workspace';
 import { ensureJobSession, sessionHint } from '../job-runtime/session-client';
@@ -14,12 +19,6 @@ const labels = {
   failed: 'Không thể chuyển đổi tài liệu. Hãy kiểm tra định dạng, thiết lập in và số trang.',
   expired: 'Phiên chuyển đổi đã hết hạn. Chọn tệp để tạo phiên mới.',
 };
-
-async function readJson(response: Response) {
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error ?? 'Không thể kết nối với dịch vụ chuyển đổi.');
-  return data;
-}
 
 function createToken() {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), (value) => value.toString(16).padStart(2, '0')).join('');
@@ -41,6 +40,7 @@ async function listSheets(file: File) {
 }
 
 export default function WordTool({ format = 'docx' }: { format?: OfficeFormat }) {
+  const { m, t } = useLanguage();
   const endpoint = format === 'docx' ? '/api/word' : '/api/office';
   const excel = format === 'xlsx';
   const [mounted, setMounted] = useState(false);
@@ -52,7 +52,7 @@ export default function WordTool({ format = 'docx' }: { format?: OfficeFormat })
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<WordStatus | null>(null);
   const [busy, setBusy] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<Issue>('');
   const pending = status?.state === 'queued' || status?.state === 'running';
   const locked = pending || Boolean(busy);
   const ready = status?.state === 'ready';
@@ -65,7 +65,7 @@ export default function WordTool({ format = 'docx' }: { format?: OfficeFormat })
     let timer: number;
     async function poll() {
       try {
-        const data: WordStatus = await readJson(await fetch(endpoint, {
+        const data: WordStatus = await readApiJson<WordStatus>(await fetch(endpoint, {
           headers: { 'X-Job-Token': token.current },
           cache: 'no-store',
           signal: controller.signal,
@@ -151,10 +151,10 @@ export default function WordTool({ format = 'docx' }: { format?: OfficeFormat })
         body: file,
       });
       if ([400, 408, 413, 422].includes(response.status)) token.current = '';
-      const { expiresAt } = await readJson(response);
+      const { expiresAt } = await readApiJson<{ expiresAt: number }>(response);
       setStatus({ state: 'queued', expiresAt });
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Không thể tải tài liệu lên.');
+      setError(captureIssue(failure, 'Không thể tải tài liệu lên.'));
     } finally {
       setBusy('');
     }
@@ -169,7 +169,7 @@ export default function WordTool({ format = 'docx' }: { format?: OfficeFormat })
         setStatus({ state: 'expired', expiresAt: status.expiresAt });
         return;
       }
-      if (!response.ok) await readJson(response);
+      if (!response.ok) await readApiJson(response);
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
       link.href = url;
@@ -179,7 +179,7 @@ export default function WordTool({ format = 'docx' }: { format?: OfficeFormat })
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Không thể tải kết quả.');
+      setError(captureIssue(failure, 'Không thể tải kết quả.'));
     } finally {
       setBusy('');
     }
@@ -192,10 +192,10 @@ export default function WordTool({ format = 'docx' }: { format?: OfficeFormat })
       <ToolWorkspace
         dropzone={{
           accept: '.' + format,
-          inputLabel: 'Tệp tài liệu',
-          hint: `Kéo thả một tệp .${format}, tối đa 20 MB.`,
+          inputLabel: m("Tệp tài liệu"),
+          hint: t(`Kéo thả một tệp .${format}, tối đa 20 MB.`, `Drop one .${format} file up to 20 MB.`),
           files: file ? [file.name] : [],
-          replaceLabel: 'Đổi tài liệu',
+          replaceLabel: m("Đổi tài liệu"),
           disabled: !mounted || locked,
           onFiles: files => {
             if (files.length > 1) setError('Chọn một tài liệu mỗi lượt.');
@@ -204,8 +204,8 @@ export default function WordTool({ format = 'docx' }: { format?: OfficeFormat })
         }}
         preview={excel ? (
           <fieldset disabled={locked} className="grid gap-3">
-            <legend className="mb-2 text-sm font-semibold">Sheet hiển thị trong tệp</legend>
-            {sheetList === null ? <p role="status" className="text-sm text-muted">Đang đọc danh sách sheet…</p>
+            <legend className="mb-2 text-sm font-semibold">{m("Sheet hiển thị trong tệp")}</legend>
+            {sheetList === null ? <p role="status" className="text-sm text-muted">{m("Đang đọc danh sách sheet…")}</p>
               : sheetList.length > 0 ? (
                 <div className="grid gap-2">
                   {sheetList.map(({ index, name }) => (
@@ -219,33 +219,31 @@ export default function WordTool({ format = 'docx' }: { format?: OfficeFormat })
                     </label>
                   ))}
                 </div>
-              ) : <p className="text-sm text-muted">Chưa đọc được danh sách sheet. Có thể thử xuất theo thiết lập của tệp.</p>}
-            <p className="text-sm text-muted">Để trống nếu muốn dùng danh sách sheet theo thiết lập in của tệp.</p>
+              ) : <p className="text-sm text-muted">{m("Chưa đọc được danh sách sheet. Có thể thử xuất theo thiết lập của tệp.")}</p>}
+            <p className="text-sm text-muted">{m("Để trống nếu muốn dùng danh sách sheet theo thiết lập in của tệp.")}</p>
           </fieldset>
         ) : undefined}
         settings={excel ? (
           <fieldset disabled={locked} className="grid gap-2">
             <label className="flex min-h-11 items-center gap-3">
-              <input type="checkbox" checked={fitWidth} onChange={event => { setFitWidth(event.target.checked); clearResult(); }} />
-              Vừa chiều ngang trang giấy
-            </label>
+              <input type="checkbox" checked={fitWidth} onChange={event => { setFitWidth(event.target.checked); clearResult(); }} />{m("Vừa chiều ngang trang giấy")}</label>
             <p className="text-sm text-muted">
-              {fitWidth ? 'Giữ vùng in, co các cột vừa bề ngang và ngắt trang theo chiều dọc.'
-                : 'Dùng vùng in và tỷ lệ in có sẵn trong tệp Excel.'}
+              {fitWidth ? m("Giữ vùng in, co các cột vừa bề ngang và ngắt trang theo chiều dọc.")
+                : m("Dùng vùng in và tỷ lệ in có sẵn trong tệp Excel.")}
             </p>
           </fieldset>
         ) : undefined}
-        action={{ label: 'Chuyển sang PDF', submit: true, disabled: !mounted || !file || locked || ready }}
+        action={{ label: m("Chuyển sang PDF"), submit: true, disabled: !mounted || !file || locked || ready }}
         progress={progressLabel ? {
           label: progressLabel, working: !!busy || pending,
           error: !busy && (status?.state === 'failed' || status?.state === 'expired'),
         } : undefined}
         result={ready ? {
-          title: labels.ready, expiresAt: status.expiresAt, downloadLabel: 'Tải PDF',
+          title: labels.ready, expiresAt: status.expiresAt, downloadLabel: m("Tải PDF"),
           onDownload: () => void download(), onReset: () => select(), disabled: locked,
         } : undefined}
         error={error}
-        note={<>Tài liệu được tải lên máy chủ để chuyển đổi bằng LibreOffice. Kết quả có thể tải trong một giờ kể từ khi gửi tệp.<br />{sessionHint}</>}
+        note={<>{m("Tài liệu được tải lên máy chủ để chuyển đổi bằng LibreOffice. Kết quả có thể tải trong một giờ kể từ khi gửi tệp.")}<br />{m(sessionHint)}</>}
       />
     </form>
   );

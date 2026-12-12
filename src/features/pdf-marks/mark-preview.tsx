@@ -1,5 +1,7 @@
 'use client';
 
+import { useLanguage } from '../../i18n/client';
+
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import type { PDFDocument } from 'pdf-lib';
@@ -9,6 +11,7 @@ import type { Mark, Point } from './stamp';
 export function MarkPreview({ doc, index, mark, zoom, onPosition }: {
   doc: PDFDocument; index: number; mark?: Mark; zoom: number; onPosition: (point: Point) => void;
 }) {
+  const { m } = useLanguage();
   const ref = useRef<HTMLCanvasElement>(null);
   const [error, setError] = useState('');
   const [rendered, setRendered] = useState<{ index: number; ratio: number }>();
@@ -44,10 +47,10 @@ export function MarkPreview({ doc, index, mark, zoom, onPosition }: {
 
   return (
     <>
-      {rendered?.index !== index && !error && <p role="status" className="text-muted">Đang dựng trang xem trước…</p>}
-      {error && <p role="alert" className="text-danger">{error}</p>}
+      {rendered?.index !== index && !error && <p role="status" className="text-muted">{m("Đang dựng trang xem trước…")}</p>}
+      {error && <p role="alert" className="text-danger">{m(error)}</p>}
       <div className="min-w-0 overflow-auto rounded-lg bg-slate-100 p-3">
-        <canvas ref={ref} role="img" aria-label="Trang PDF xem trước" hidden={rendered?.index !== index || !!error}
+        <canvas ref={ref} role="img" aria-label={m("Trang PDF xem trước")} hidden={rendered?.index !== index || !!error}
           className={mark ? 'touch-none cursor-move' : ''}
           style={{ width: Math.min(width, 1600 * (rendered?.ratio ?? 1)), maxWidth: zoom <= 100 ? '100%' : 'none' }}
           onPointerDown={(event) => {

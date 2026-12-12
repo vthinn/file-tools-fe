@@ -1,11 +1,15 @@
+import { ToolHeading, toolMetadata } from '../../components/tool-heading';
 import WordTool from '../../features/word/word-tool';
 import { officeTools } from '../../features/word/contract';
+
+export function generateMetadata() {
+  return toolMetadata({ href: '/excel-to-pdf', title: 'Excel sang PDF' });
+}
 
 export default function OfficePage() {
   return (
     <>
-      <h1 className="headline">{officeTools.xlsx.title}</h1>
-      <p className="intro">{officeTools.xlsx.description}</p>
+      <ToolHeading href={'/excel-to-pdf'} title={'Excel sang PDF'} description={officeTools.xlsx.description} />
       <WordTool format="xlsx" />
     </>
   );

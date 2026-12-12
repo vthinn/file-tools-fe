@@ -7,7 +7,12 @@ import { chromium } from 'playwright-core';
 const base = process.env.TEST_BASE_URL ?? 'http://localhost:3000';
 const password = 'Mật khẩu hồ sơ mẫu 2026';
 const launch = () => chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
-const sizeLabel = bytes => bytes < 1_000_000 ? `${(bytes / 1000).toFixed(1)} KB` : `${(bytes / 1_000_000).toFixed(2)} MB`;
+function sizeLabel(bytes) {
+  const small = bytes < 1_000_000;
+  const decimals = small ? 1 : 2;
+  const format = new Intl.NumberFormat('vi', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  return `${format.format(bytes / (small ? 1000 : 1_000_000))} ${small ? 'KB' : 'MB'}`;
+}
 
 async function downloadResult(page, name) {
   const result = page.getByRole('region', { name: 'Kết quả xử lý' });

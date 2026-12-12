@@ -1,5 +1,7 @@
 'use client';
 
+import { useLanguage } from '../../i18n/client';
+
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ToolWorkspace } from '../../components/tool-workspace';
@@ -26,6 +28,7 @@ function selectedPages(range: string, count: number, skipCover: boolean) {
 }
 
 export default function MarkEditor({ tool }: { tool: MarkTool }) {
+  const { m, t } = useLanguage();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const sign = tool === 'sign';
@@ -174,8 +177,8 @@ export default function MarkEditor({ tool }: { tool: MarkTool }) {
     <ToolWorkspace
       dropzone={{
         accept: '.pdf,application/pdf',
-        inputLabel: 'Tệp PDF',
-        hint: 'Kéo thả một tệp PDF, tối đa 30 MB và 100 trang.',
+        inputLabel: m("Tệp PDF"),
+        hint: m("Kéo thả một tệp PDF, tối đa 30 MB và 100 trang."),
         files: source ? [`${source.name} · ${count} trang`] : [],
         onFiles: (files) => {
           if (files.length !== 1) {
@@ -189,18 +192,16 @@ export default function MarkEditor({ tool }: { tool: MarkTool }) {
       preview={source && (
         <div className="grid gap-3">
           <fieldset disabled={!!busy} className="grid gap-4 sm:grid-cols-2">
-            <label className="conversion-field">Trang xem trước
-              <select value={index + 1} onChange={(event) => setIndex(Number(event.target.value) - 1)}>
+            <label className="conversion-field">{m("Trang xem trước")}<select value={index + 1} onChange={(event) => setIndex(Number(event.target.value) - 1)}>
                 {Array.from({ length: count }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
               </select>
             </label>
-            <label className="conversion-field">Thu phóng
-              <select value={zoom} onChange={(event) => setZoom(Number(event.target.value))}>
+            <label className="conversion-field">{m("Thu phóng")}<select value={zoom} onChange={(event) => setZoom(Number(event.target.value))}>
                 <option value="75">75%</option><option value="100">100%</option><option value="150">150%</option>
               </select>
             </label>
           </fieldset>
-          {currentMark && <p className="text-sm text-muted">Kéo dấu trên trang xem trước để đổi vị trí.</p>}
+          {currentMark && <p className="text-sm text-muted">{m("Kéo dấu trên trang xem trước để đổi vị trí.")}</p>}
           <MarkPreview doc={source.doc} index={index} mark={currentMark} zoom={zoom} onPosition={changePosition} />
         </div>
       )}
@@ -208,46 +209,40 @@ export default function MarkEditor({ tool }: { tool: MarkTool }) {
         <fieldset disabled={!!busy} className="grid gap-4">
           {sign && (
             <>
-              <label className="conversion-field">Nguồn chữ ký
-                <select value={signMode} onChange={(event) => setSignMode(event.target.value)}>
-                  <option value="draw">Vẽ tay</option><option value="image">Ảnh JPG/PNG</option>
+              <label className="conversion-field">{m("Nguồn chữ ký")}<select value={signMode} onChange={(event) => setSignMode(event.target.value)}>
+                  <option value="draw">{m("Vẽ tay")}</option><option value="image">{m("Ảnh JPG/PNG")}</option>
                 </select>
               </label>
               {signMode === 'draw' && <SignaturePad onSignature={placeSignature} />}
-              <p className="text-sm text-muted">Chữ ký được chèn dưới dạng hình ảnh. Mỗi trang đặt được một hình chữ ký.</p>
+              <p className="text-sm text-muted">{m("Chữ ký được chèn dưới dạng hình ảnh. Mỗi trang đặt được một hình chữ ký.")}</p>
             </>
           )}
           {!sign && !numbering && (
             <>
-              <label className="conversion-field">Kiểu watermark
-                <select value={watermarkMode} onChange={(event) => {
+              <label className="conversion-field">{m("Kiểu watermark")}<select value={watermarkMode} onChange={(event) => {
                   const mode = event.target.value;
                   setWatermarkMode(mode);
                   setSize(mode === 'image' ? 40 : 10);
                 }}>
-                  <option value="text">Chữ</option><option value="image">Ảnh</option>
+                  <option value="text">{m("Chữ")}</option><option value="image">{m("Ảnh")}</option>
                 </select>
               </label>
               {watermarkMode === 'text' && (
-                <label className="conversion-field">Nội dung watermark
-                  <input value={text} maxLength={120} onChange={(event) => setText(event.target.value)} />
+                <label className="conversion-field">{m("Nội dung watermark")}<input value={text} maxLength={120} onChange={(event) => setText(event.target.value)} />
                 </label>
               )}
               <div className="grid gap-4 sm:grid-cols-2">
-                <label className="conversion-field">Góc xoay
-                  <input type="range" min="-180" max="180" value={angle} onChange={(event) => setAngle(Number(event.target.value))} />
+                <label className="conversion-field">{m("Góc xoay")}<input type="range" min="-180" max="180" value={angle} onChange={(event) => setAngle(Number(event.target.value))} />
                   <span className="text-sm text-muted">{angle}°</span>
                 </label>
-                <label className="conversion-field">Độ mờ
-                  <input type="range" min="5" max="100" value={opacity} onChange={(event) => setOpacity(Number(event.target.value))} />
+                <label className="conversion-field">{m("Độ mờ")}<input type="range" min="5" max="100" value={opacity} onChange={(event) => setOpacity(Number(event.target.value))} />
                   <span className="text-sm text-muted">{opacity}%</span>
                 </label>
               </div>
             </>
           )}
           {(sign || (!numbering && watermarkMode === 'image')) && (
-            <label className="conversion-field">Ảnh dấu
-              <input type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" onChange={(event) => {
+            <label className="conversion-field">{m("Ảnh dấu")}<input type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" onChange={(event) => {
                 const file = event.currentTarget.files?.[0];
                 event.currentTarget.value = '';
                 if (file) void chooseImage(file);
@@ -257,49 +252,42 @@ export default function MarkEditor({ tool }: { tool: MarkTool }) {
           {sign && signMode === 'image' && (
             <button type="button" className="action secondary justify-self-start" disabled={!image} onClick={() => {
               if (image) placeSignature(image);
-            }}>Đặt chữ ký trên trang</button>
+            }}>{m("Đặt chữ ký trên trang")}</button>
           )}
           {!sign && (
-            <label className="conversion-field">Phạm vi trang
-              <input value={range} placeholder={`Tất cả (1-${count})`} onChange={(event) => setRange(event.target.value)} />
+            <label className="conversion-field">{m("Phạm vi trang")}<input value={range} placeholder={t(`Tất cả (1-${count})`, `All (1–${count})`)} onChange={(event) => setRange(event.target.value)} />
             </label>
           )}
           {numbering && (
             <>
               <div className="grid gap-4 sm:grid-cols-2">
-                <label className="conversion-field">Số bắt đầu
-                  <input type="number" min="0" max="999999" value={start} onChange={(event) => setStart(event.target.value)} />
+                <label className="conversion-field">{m("Số bắt đầu")}<input type="number" min="0" max="999999" value={start} onChange={(event) => setStart(event.target.value)} />
                 </label>
-                <label className="conversion-field">Định dạng số
-                  <select value={numberFormat} onChange={(event) => setNumberFormat(event.target.value)}>
-                    <option value="label">Trang X / Y</option><option value="number">Chỉ số trang</option>
+                <label className="conversion-field">{m("Định dạng số")}<select value={numberFormat} onChange={(event) => setNumberFormat(event.target.value)}>
+                    <option value="label">{m("Trang X / Y")}</option><option value="number">{m("Chỉ số trang")}</option>
                   </select>
                 </label>
               </div>
               <label className="flex items-center gap-2">
-                <input type="checkbox" checked={skipCover} onChange={(event) => setSkipCover(event.target.checked)} /> Bỏ trang bìa
-              </label>
-              {numberFormat === 'label' && <p className="text-sm text-muted">Y là số trang được đánh số sau khi áp dụng phạm vi và bỏ bìa.</p>}
-              {!validStart && <p role="alert" className="text-danger">Số bắt đầu phải từ 0 đến 999.999.</p>}
+                <input type="checkbox" checked={skipCover} onChange={(event) => setSkipCover(event.target.checked)} />{' '}{m("Bỏ trang bìa")}</label>
+              {numberFormat === 'label' && <p className="text-sm text-muted">{m("Y là số trang được đánh số sau khi áp dụng phạm vi và bỏ bìa.")}</p>}
+              {!validStart && <p role="alert" className="text-danger">{m("Số bắt đầu phải từ 0 đến 999.999.")}</p>}
             </>
           )}
-          {rangeError && !sign && <p role="alert" className="text-danger">{rangeError}</p>}
-          <label className="conversion-field">Kích thước
-            <input type="range" min="2" max={numbering ? 15 : 85} value={currentMark?.size ?? size} onChange={(event) => {
+          {rangeError && !sign && <p role="alert" className="text-danger">{m(rangeError)}</p>}
+          <label className="conversion-field">{m("Kích thước")}<input type="range" min="2" max={numbering ? 15 : 85} value={currentMark?.size ?? size} onChange={(event) => {
               const value = Number(event.target.value);
               setSize(value);
               if (sign && currentMark) setSignatures((old) => new Map(old).set(index, { ...currentMark, size: value }));
             }} />
-            <span className="text-sm text-muted">{currentMark?.size ?? size}% cạnh ngắn</span>
+            <span className="text-sm text-muted">{currentMark?.size ?? size}{m("% cạnh ngắn")}</span>
           </label>
           {currentPosition && (
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="conversion-field">Vị trí ngang
-                <input type="range" min="0" max="100" value={Math.round(currentPosition.x * 100)}
+              <label className="conversion-field">{m("Vị trí ngang")}<input type="range" min="0" max="100" value={Math.round(currentPosition.x * 100)}
                   onChange={(event) => changePosition({ x: Number(event.target.value) / 100, y: currentPosition.y })} />
               </label>
-              <label className="conversion-field">Vị trí dọc
-                <input type="range" min="0" max="100" value={Math.round(currentPosition.y * 100)}
+              <label className="conversion-field">{m("Vị trí dọc")}<input type="range" min="0" max="100" value={Math.round(currentPosition.y * 100)}
                   onChange={(event) => changePosition({ x: currentPosition.x, y: Number(event.target.value) / 100 })} />
               </label>
             </div>
@@ -311,17 +299,17 @@ export default function MarkEditor({ tool }: { tool: MarkTool }) {
                 next.delete(index);
                 return next;
               });
-            }}>Xóa chữ ký trên trang</button>
+            }}>{m("Xóa chữ ký trên trang")}</button>
           )}
         </fieldset>
       )}
-      action={{ label: 'Tải PDF', disabled: exportDisabled, onClick: () => void exportMarkedPdf(false) }}
+      action={{ label: m("Tải PDF"), disabled: exportDisabled, onClick: () => void exportMarkedPdf(false) }}
       secondaryAction={numbering ? {
-        label: 'Tiếp tục sang Nén PDF', disabled: exportDisabled, onClick: () => void exportMarkedPdf(true),
+        label: m("Tiếp tục sang Nén PDF"), disabled: exportDisabled, onClick: () => void exportMarkedPdf(true),
       } : undefined}
       progress={busy ? { label: busy, working: true } : undefined}
       error={error}
-      note="PDF và dấu được xử lý trên thiết bị."
+      note={m("PDF và dấu được xử lý trên thiết bị.")}
     />
   );
 }

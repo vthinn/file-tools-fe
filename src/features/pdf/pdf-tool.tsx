@@ -1,5 +1,7 @@
 'use client';
 
+import { useLanguage } from '../../i18n/client';
+
 import { ArrowDown, ArrowUp, GripVertical, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { ToolWorkspace } from '../../components/tool-workspace';
@@ -45,6 +47,7 @@ function runInWorker(request: Request): Promise<Response> {
 }
 
 export default function PdfTool({ tool }: { tool: Tool }) {
+  const { t, m } = useLanguage();
   const [entries, setEntries] = useState<Entry[]>([]);
   const [range, setRange] = useState('1');
   const [busy, setBusy] = useState('');
@@ -135,13 +138,16 @@ export default function PdfTool({ tool }: { tool: Tool }) {
     <ToolWorkspace
       dropzone={{
         accept: '.pdf,application/pdf', disabled: !!busy, multiple: merge,
-        replaceLabel: merge ? 'Thêm PDF' : 'Đổi PDF',
+        replaceLabel: merge ? t('Thêm PDF', 'Add PDF') : m("Đổi PDF"),
         files: entries.map(({ file }) => file.name),
-        hint: `${merge ? `Kéo thả từ 2 đến ${MAX_FILES} tệp PDF.` : 'Kéo thả một tệp PDF.'} Tổng tối đa 30 MB và 100 trang.`,
+        hint: merge
+          ? t(`Kéo thả từ 2 đến ${MAX_FILES} tệp PDF. Tổng tối đa 30 MB và 100 trang.`,
+              `Drop 2–${MAX_FILES} PDFs. Combined limit: 30 MB and 100 pages.`)
+          : m("Kéo thả một tệp PDF. Tổng tối đa 30 MB và 100 trang."),
         onFiles: files => void select(files),
       }}
       preview={<>
-        <ol className="grid gap-2" aria-label="Thứ tự tệp PDF">
+        <ol className="grid gap-2" aria-label={t('Thứ tự tệp PDF', 'PDF file order')}>
           {entries.map(({ id, file, pages }, index) => (
             <li key={id} draggable={merge && !busy} data-drop-target={dragOver === id}
               className="pdf-file-row flex flex-wrap items-center gap-2 rounded-lg border border-line p-3"
@@ -167,45 +173,42 @@ export default function PdfTool({ tool }: { tool: Tool }) {
               {merge && <GripVertical size={18} className="shrink-0 text-muted" aria-hidden />}
               <div className="min-w-0 flex-1 break-all">
                 <span className="font-semibold">{file.name}</span>
-                <p className="text-sm text-muted">{pages} trang · {Math.ceil(file.size / 1000)} KB</p>
+                <p className="text-sm text-muted">{pages} {t('trang', 'pages')} · {Math.ceil(file.size / 1000)} KB</p>
               </div>
               {merge && <>
                 <button className="icon-button" type="button" disabled={!!busy || index === 0}
-                  onClick={() => move(index, index - 1)} aria-label={`Đưa ${file.name} lên`}><ArrowUp size={17} aria-hidden /></button>
+                  onClick={() => move(index, index - 1)} aria-label={t(`Đưa ${file.name} lên`, `Move ${file.name} up`)}><ArrowUp size={17} aria-hidden /></button>
                 <button className="icon-button" type="button" disabled={!!busy || index === entries.length - 1}
-                  onClick={() => move(index, index + 1)} aria-label={`Đưa ${file.name} xuống`}><ArrowDown size={17} aria-hidden /></button>
+                  onClick={() => move(index, index + 1)} aria-label={t(`Đưa ${file.name} xuống`, `Move ${file.name} down`)}><ArrowDown size={17} aria-hidden /></button>
               </>}
               <button className="icon-button" type="button" disabled={!!busy}
-                onClick={() => update(entries.filter(entry => entry.id !== id))} aria-label={`Bỏ ${file.name}`}><Trash2 size={16} aria-hidden /></button>
+                onClick={() => update(entries.filter(entry => entry.id !== id))} aria-label={t(`Bỏ ${file.name}`, `Remove ${file.name}`)}><Trash2 size={16} aria-hidden /></button>
             </li>
           ))}
         </ol>
-        <span className="sr-only" role="status">{announcement}</span>
+        <span className="sr-only" role="status">{m(announcement)}</span>
       </>}
-      settings={merge ? <p className="text-sm text-muted">{total} trang. Kéo tệp để đổi thứ tự hoặc dùng nút lên và xuống.</p> :
-        <label className="conversion-field">Trang cần tách
-          <input value={range} disabled={!!busy} aria-describedby="split-help" onChange={event => {
+      settings={merge ? <p className="text-sm text-muted">{total} {t('trang. Kéo tệp để đổi thứ tự hoặc dùng nút lên và xuống.', 'pages. Drag files or use the arrow buttons to reorder.')}</p> :
+        <label className="conversion-field">{m("Trang cần tách")}<input value={range} disabled={!!busy} aria-describedby="split-help" onChange={event => {
             setRange(event.target.value); setResult(null); setError('');
           }} />
-          <span id="split-help" className="text-sm font-normal text-muted">
-            Ví dụ 1-3, 5, 8-10. Kết quả giữ thứ tự đã nhập và chỉ lấy một lần mỗi trang.
-          </span>
+          <span id="split-help" className="text-sm font-normal text-muted">{m("Ví dụ 1-3, 5, 8-10. Kết quả giữ thứ tự đã nhập và chỉ lấy một lần mỗi trang.")}</span>
         </label>}
-      action={{ label: tools[tool].title, disabled: !ready || !!busy, onClick: () => void exportPdf() }}
-      progress={busy ? { label: busy, working: true } : undefined}
+      action={{ label: merge ? t(tools[tool].title, 'Merge PDF') : tools[tool].title, disabled: !ready || !!busy, onClick: () => void exportPdf() }}
+      progress={busy ? { label: busy === m("Đang kiểm tra tệp…") ? t(busy, 'Checking files…') : t(busy, 'Creating PDF…'), working: true } : undefined}
       result={result && download ? {
-        title: 'PDF đã sẵn sàng.',
-        summary: `${result.pages} trang`,
-        downloadLabel: 'Tải PDF',
+        title: t('PDF đã sẵn sàng.', 'Your PDF is ready.'),
+        summary: `${result.pages} ${t('trang', 'pages')}`,
+        downloadLabel: t('Tải PDF', 'Download PDF'),
         downloadLink: { href: download, name: tools[tool].outputName },
         onReset: () => { update([]); setRange('1'); },
-        nextAction: merge ? { label: 'Tiếp tục đánh số trang', onClick: () => {
+        nextAction: merge ? { label: t('Tiếp tục đánh số trang', 'Add page numbers next'), onClick: () => {
           router.push(preparePdfTransfer('page-numbers', new File([result.bytes], tools.merge.outputName,
             { type: 'application/pdf' })));
         } } : undefined,
       } : undefined}
       error={error}
-      note="Xử lý PDF trên thiết bị."
+      note={t('Xử lý PDF trên thiết bị.', 'PDFs are processed on your device.')}
     />
   );
 }

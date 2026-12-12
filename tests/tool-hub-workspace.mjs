@@ -37,7 +37,7 @@ test('hub searches without accents, filters, shows experiments and remembers ope
   }
 });
 
-test('header opens three tool groups and Tất cả công cụ returns to the MediaKit hub', async () => {
+test('top navigation opens three tool groups and Tất cả công cụ returns to the MediaKit hub', async () => {
   const browser = await launch();
   try {
     const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });

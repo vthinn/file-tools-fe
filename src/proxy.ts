@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { localeCookie, resolveLocale } from './i18n/locale';
 import { backendRequest } from './features/job-runtime/backend';
 
 export async function proxy(request: NextRequest) {
@@ -16,12 +17,15 @@ export async function proxy(request: NextRequest) {
     const target = request.nextUrl.clone();
     target.pathname = '/invite';
     target.search = '';
-    target.searchParams.set('next', request.nextUrl.pathname);
+    const editable = request.nextUrl.pathname === '/pdf-to-pptx' && request.nextUrl.searchParams.get('mode') === 'editable';
+    target.searchParams.set('next', editable ? '/pdf-to-pptx?mode=editable' : request.nextUrl.pathname);
     const response = NextResponse.redirect(target);
     response.headers.set('Cache-Control', 'private, no-store');
     return response;
   } catch {
-    return new NextResponse('Dịch vụ beta tạm thời không khả dụng.', {
+    const locale = resolveLocale(request.cookies.get(localeCookie)?.value);
+    const message = locale === 'en' ? 'Beta access is temporarily unavailable.' : 'Dịch vụ beta tạm thời không khả dụng.';
+    return new NextResponse(message, {
       status: 503, headers: { 'Cache-Control': 'no-store' },
     });
   }

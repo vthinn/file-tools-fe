@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { ArrowRight, ChevronDown, Clock3, Search, X } from 'lucide-react';
 import { belongsToGroup, catalog, categories, searchKey } from './catalog';
 import type { Capability, Category, ToolCard, ToolGroup } from './catalog';
+import { useLanguage } from '../../i18n/client';
+import { englishGroups, englishGroupDescriptions, englishTools, englishCategories } from '../../i18n/catalog';
 import { QuotaCard } from './quota';
 
 const RECENT = 'xuong-tep:recent-tools';
@@ -12,7 +14,7 @@ const PAGE = 9;
 const showAllTools = process.env.NODE_ENV === 'development';
 const labels = Object.fromEntries(categories.map(category => [category.id, category.label]));
 const indexed = catalog.map(tool => ({
-  tool, key: searchKey([tool.title, tool.description, tool.keywords, labels[tool.category]].filter(Boolean).join(' ')),
+  tool, key: searchKey([tool.title, tool.description, tool.keywords, labels[tool.category], ...(englishTools[tool.href] ?? [])].filter(Boolean).join(' ')),
 }));
 
 function readRecent(): string[] {
@@ -25,21 +27,24 @@ function readRecent(): string[] {
 }
 
 function Card({ tool, onVisit }: { tool: ToolCard; onVisit: (href: string) => void }) {
+  const { t } = useLanguage();
+  const english = englishTools[tool.href];
   const { icon: Icon } = tool;
   return (
     <Link href={tool.href} className="hub-card" onClick={() => onVisit(tool.href)}>
       <div className="hub-card-top">
         <span className="hub-icon" data-tone={tool.tone ?? tool.category}><Icon size={21} strokeWidth={1.8} aria-hidden /></span>
-        {tool.experimental && <span className="experiment-badge">Thử nghiệm</span>}
+        {tool.experimental && <span className="experiment-badge">{t('Thử nghiệm', 'Experimental')}</span>}
         <ArrowRight className="hub-card-arrow" size={16} aria-hidden />
       </div>
-      <h3>{tool.title}</h3>
-      <p>{tool.description}</p>
+      <h3>{t(tool.title, english?.[0] ?? tool.title)}</h3>
+      <p>{t(tool.description, english?.[1] ?? tool.description)}</p>
     </Link>
   );
 }
 
 export function ToolHub({ group }: { group?: ToolGroup } = {}) {
+  const { t, m } = useLanguage();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<Category>('all');
   const [limit, setLimit] = useState(PAGE);
@@ -89,16 +94,16 @@ export function ToolHub({ group }: { group?: ToolGroup } = {}) {
     <div className="tool-hub">
       <section className="hub-hero">
         <div className="min-w-0">
-          <h1>{group?.title ?? 'Tất cả công cụ'}</h1>
-          <p>{group?.description ?? 'Chuyển đổi, chỉnh sửa và nén PDF, ảnh, tài liệu Office và video.'}</p>
+          <h1>{group ? t(group.title, englishGroups[group.id]) : t('Tất cả công cụ', 'All tools')}</h1>
+          <p>{group ? t(group.description, englishGroupDescriptions[group.id]) : t('Chuyển đổi, chỉnh sửa và nén PDF, ảnh, tài liệu Office và video.', 'Convert and edit PDFs, images, Office files and videos.')}</p>
           <div className="hub-search" role="search">
             <Search size={20} aria-hidden />
-            <input ref={input} type="search" aria-label="Tìm công cụ" placeholder={group ? 'Tìm trong nhóm công cụ…' : 'Tìm công cụ, ví dụ giữ số 0 ở đầu…'}
+            <input ref={input} type="search" aria-label={t('Tìm công cụ', 'Find a tool')} placeholder={group ? t('Tìm trong nhóm công cụ…', 'Search this group…') : t('Tìm công cụ, ví dụ giữ số 0 ở đầu…', 'Search tools…')}
               value={query} onChange={event => { setQuery(event.target.value); setLimit(PAGE); }}
               onKeyDown={event => {
                 if (event.key === 'Escape') { setQuery(''); setLimit(PAGE); }
               }} />
-            {query ? <button className="icon-button" type="button" aria-label="Xóa tìm kiếm"
+            {query ? <button className="icon-button" type="button" aria-label={m("Xóa tìm kiếm")}
               onClick={() => { setQuery(''); setLimit(PAGE); input.current?.focus(); }}><X size={17} aria-hidden /></button>
               : <kbd aria-hidden>⌘ / Ctrl K</kbd>}
           </div>
@@ -107,38 +112,38 @@ export function ToolHub({ group }: { group?: ToolGroup } = {}) {
       </section>
 
       {showRecent && <section className="hub-recent" aria-labelledby="hub-recent">
-        <h2 id="hub-recent"><Clock3 size={17} aria-hidden /> Công cụ dùng gần đây</h2>
+        <h2 id="hub-recent"><Clock3 size={17} aria-hidden /> {t('Công cụ dùng gần đây', 'Recently used tools')}</h2>
         <div className="flex flex-wrap gap-2">
           {recentlyUsed.map(tool => <Link key={tool.href} href={tool.href} onClick={() => remember(tool.href)}>
-            {tool.title}<ArrowRight size={13} aria-hidden />
+            {t(tool.title, englishTools[tool.href]?.[0] ?? tool.title)}<ArrowRight size={13} aria-hidden />
           </Link>)}
         </div>
       </section>}
 
       <section className="hub-results" aria-labelledby="hub-title">
         <div className="hub-results-heading">
-          <h2 id="hub-title">Danh mục công cụ</h2>
-          <p role="status">{matches.length} công cụ</p>
+          <h2 id="hub-title">{t('Danh mục công cụ', 'Tool catalog')}</h2>
+          <p role="status">{matches.length} {t('công cụ', 'tools')}</p>
         </div>
-        {showFilters && <div className="hub-filters" role="group" aria-label="Lọc nhóm công cụ">
+        {showFilters && <div className="hub-filters" role="group" aria-label={m("Lọc nhóm công cụ")}>
           {filters.map(item => <button key={item.id} type="button" aria-pressed={category === item.id}
-            onClick={() => { setCategory(item.id); setLimit(PAGE); }}>{item.label}</button>)}
+            onClick={() => { setCategory(item.id); setLimit(PAGE); }}>{t(item.label, englishCategories[item.id])}</button>)}
         </div>}
         {matches.length === 0 ? (
           <div className="hub-empty">
             <Search size={22} aria-hidden />
-            <h3>Không tìm thấy công cụ</h3>
-            <p>{group ? 'Thử từ khóa khác hoặc xóa bộ lọc.' : 'Thử từ khóa khác hoặc xem tất cả nhóm.'}</p>
+            <h3>{t('Không tìm thấy công cụ', 'No tools found')}</h3>
+            <p>{group ? m("Thử từ khóa khác hoặc xóa bộ lọc.") : m("Thử từ khóa khác hoặc xem tất cả nhóm.")}</p>
             <button type="button" className="action secondary" onClick={() => {
               setQuery(''); setCategory('all'); setLimit(PAGE); input.current?.focus();
-            }}>Xóa bộ lọc</button>
+            }}>{t('Xóa bộ lọc', 'Clear filters')}</button>
           </div>
         ) : <div className="hub-grid">
           {visible.map(({ tool }) => <Card key={tool.href} tool={tool} onVisit={remember} />)}
         </div>}
         {!showAllTools && matches.length > limit && (
           <button className="action secondary hub-more" type="button" onClick={() => setLimit(value => value + PAGE)}>
-            Hiện thêm {Math.min(PAGE, matches.length - limit)} công cụ <ChevronDown size={17} aria-hidden />
+            {t('Hiện thêm', 'Show')} {Math.min(PAGE, matches.length - limit)} {t('công cụ', 'more tools')} <ChevronDown size={17} aria-hidden />
           </button>
         )}
       </section>
