@@ -68,6 +68,34 @@ test('compression result localizes reduction and target when the language change
   } finally { await browser.close(); }
 });
 
+test('failed language update preserves selected PDFs and can be retried', async () => {
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    await page.goto(base + '/pdf/merge');
+    const pdf = await PDFDocument.create();
+    pdf.addPage();
+    const buffer = Buffer.from(await pdf.save());
+    await page.locator('input[type=file]').setInputFiles(['a.pdf', 'b.pdf'].map(name => ({
+      name, mimeType: 'application/pdf', buffer,
+    })));
+    await page.getByRole('button', { name: 'Đưa b.pdf lên' }).click();
+    let offline = true;
+    await page.route('**/pdf/merge', route => offline && route.request().headers()['next-action']
+      ? route.abort('failed') : route.continue());
+    await page.getByRole('button', { name: 'Ngôn ngữ (Tiếng Việt)' }).click();
+    await page.getByRole('button', { name: 'English', exact: true }).click();
+    const alert = page.getByRole('banner').getByRole('alert');
+    await alert.getByText('Không thể đổi ngôn ngữ. Hãy thử lại.').waitFor();
+    assert.equal(await page.locator('html').getAttribute('lang'), 'vi');
+    assert.match(await page.getByRole('listitem').first().innerText(), /b\.pdf/);
+    offline = false;
+    await change(page, 'English', 'en');
+    await alert.waitFor({ state: 'hidden' });
+    assert.match(await page.getByRole('list', { name: 'PDF file order' }).getByRole('listitem').first().innerText(), /b\.pdf/);
+  } finally { await browser.close(); }
+});
+
 test('locale preserves the running compression job and its downloadable result', { skip: !process.env.TEST_I18N_VIDEO }, async () => {
   const browser = await launch();
   try {
@@ -148,6 +176,14 @@ test('header language picker opens on desktop hover and mobile tap', async () =>
     assert.ok(navBox.x - (brandBox.x + brandBox.width) > triggerBox.x - (navBox.x + navBox.width));
     await desktopHeader.getByRole('link', { name: 'MediaKit' }).hover();
     await english.waitFor({ state: 'hidden' });
+    const search = desktop.getByRole('searchbox');
+    await search.fill('pdf');
+    await trigger.hover();
+    await english.waitFor();
+    await desktop.keyboard.press('Escape');
+    await english.waitFor({ state: 'hidden' });
+    assert.equal(await search.inputValue(), 'pdf');
+    assert.equal(await search.evaluate(input => input === document.activeElement), true);
     await trigger.focus();
     await desktop.keyboard.press('Enter');
     await english.waitFor();

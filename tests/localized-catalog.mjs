@@ -32,7 +32,14 @@ test('all 29 workspaces open in Vietnamese and English on desktop and mobile', {
       if (locale === 'en') await switchToEnglish(page);
       await page.waitForFunction(value => window.document.documentElement.lang === value, locale);
       const cards = page.locator('.hub-grid .hub-card');
-      await page.waitForFunction(() => window.document.querySelectorAll('.hub-grid .hub-card').length === 29);
+      await page.locator('.hub-results-heading').getByText(locale === 'en' ? '29 tools' : '29 công cụ', { exact: true }).waitFor();
+      const showMore = page.getByRole('button', { name: locale === 'en' ? /^Show \d+ more tools$/ : /^Hiện thêm \d+ công cụ$/ });
+      while (await showMore.isVisible()) {
+        const count = await cards.count();
+        await showMore.click();
+        await page.waitForFunction(previous => document.querySelectorAll('.hub-grid .hub-card').length > previous, count);
+      }
+      assert.equal(await cards.count(), 29);
       const tools = await cards.evaluateAll(links => links.map(link => ({
         href: link.getAttribute('href'), title: link.querySelector('h3').textContent,
       })));
