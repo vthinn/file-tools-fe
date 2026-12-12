@@ -6,6 +6,78 @@ import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
 import { chromium } from 'playwright-core';
 
+async function openVideo(page) {
+  await page.route('**/api/session', route => route.fulfill({ json: { ready: true } }));
+  await page.goto((process.env.TEST_BASE_URL ?? 'http://localhost:3000') + '/video/youtube');
+  await page.getByLabel('Liên kết YouTube').fill('https://www.youtube.com/watch?v=A4njmFNlAfU');
+  return page.getByRole('button', { name: 'Lấy video MP4' });
+}
+
+test('retrying an ambiguous submission uses the same job token', async () => {
+  const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+  try {
+    const page = await browser.newPage();
+    const submit = await openVideo(page);
+    const tokens = [];
+    const expiresAt = Date.now() + 60_000;
+    await page.route(/\/api\/video(?:\?|$)/, route => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: { state: 'queued', expiresAt } });
+      tokens.push(route.request().headers()['x-job-token']);
+      return tokens.length === 1 ? route.abort() : route.fulfill({ status: 202, json: { expiresAt } });
+    });
+    await submit.click();
+    await page.getByRole('alert').waitFor();
+    await submit.click();
+    await page.getByText('Đang chờ xử lý…', { exact: true }).waitFor();
+    assert.equal(tokens.length, 2);
+    assert.match(tokens[0], /^[a-f0-9]{64}$/);
+    assert.equal(tokens[0], tokens[1]);
+  } finally { await browser.close(); }
+});
+
+test('missing job stops polling and unlocks the link', async () => {
+  const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+  try {
+    const page = await browser.newPage();
+    const submit = await openVideo(page);
+    const expiresAt = Date.now() + 60_000;
+    await page.route(/\/api\/video(?:\?|$)/, route => route.request().method() === 'POST'
+      ? route.fulfill({ status: 202, json: { expiresAt } })
+      : route.fulfill({ status: 404, json: { error: 'Không tìm thấy phiên xử lý.', errorCode: 'NOT_FOUND' } }));
+    await submit.click();
+    await page.getByRole('alert').getByText('Không tìm thấy phiên xử lý.', { exact: true }).waitFor();
+    assert.equal(await page.getByRole('progressbar').count(), 0);
+    assert.ok(await page.getByLabel('Liên kết YouTube').isEnabled());
+    assert.ok(await submit.isEnabled());
+  } finally { await browser.close(); }
+});
+
+test('native download works and an expiry response stays in the workspace', async () => {
+  const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+  try {
+    const page = await browser.newPage();
+    const submit = await openVideo(page);
+    const expiresAt = Date.now() + 60_000;
+    await page.route(/\/api\/video(?:\?|$)/, route => route.request().method() === 'POST'
+      ? route.fulfill({ status: 202, json: { expiresAt } })
+      : route.fulfill({ json: { state: 'ready', expiresAt } }));
+    let expired = false;
+    await page.route('**/api/video/result', route => expired
+      ? route.fulfill({ status: 410, json: { error: 'Tệp đã hết hạn.', errorCode: 'EXPIRED' } })
+      : route.fulfill({ headers: { 'Content-Disposition': 'attachment; filename="youtube-video.mp4"', 'Content-Type': 'video/mp4' }, body: 'fixture' }));
+    await submit.click();
+    const download = page.waitForEvent('download');
+    const button = page.getByRole('button', { name: 'Tải MP4', exact: true });
+    await button.click();
+    assert.equal((await download).suggestedFilename(), 'youtube-video.mp4');
+    expired = true;
+    await button.click();
+    await page.getByText('Tệp đã hết hạn.', { exact: true }).waitFor();
+    assert.equal(new URL(page.url()).pathname, '/video/youtube');
+    assert.equal(await button.count(), 0);
+  } finally { await browser.close(); }
+});
+
 async function checkReady(page) {
   await page.getByRole('button', { name: 'Tải MP4', exact: true }).waitFor();
   assert.equal(await page.getByRole('progressbar', { includeHidden: true }).count(), 0);

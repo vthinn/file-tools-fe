@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { ArrowRight, CircleCheck, Download, Link2, RotateCcw, X } from 'lucide-react';
 import { JobProgress } from '../../components/job-progress';
 import styles from './youtube-download.module.css';
@@ -28,6 +28,9 @@ export default function YoutubeDownload() {
   const [touched, setTouched] = useState(false);
   const progressRef = useRef<HTMLDivElement>(null);
   const downloadRef = useRef<HTMLButtonElement>(null);
+  const downloadTarget = useId();
+  const downloadingToken = useRef('');
+  const retry = useRef<{ id: string; token: string } | null>(null);
   const [token, setToken] = useState('');
   const [status, setStatus] = useState<VideoStatus | null>(null);
   const [error, setError] = useState<Issue>('');
@@ -38,14 +41,22 @@ export default function YoutubeDownload() {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
+      let httpStatus = 0;
       try {
         const response = await fetch('/api/video', { headers: { 'X-Job-Token': token }, signal: controller.signal, cache: 'no-store' });
+        httpStatus = response.status;
         const next = await readApiJson<VideoStatus>(response);
         if (controller.signal.aborted) return;
-        setStatus(current => current?.state === 'cancelled' ? current : next);
+        setStatus(current => current?.state === 'cancelled' || current?.state === 'expired' ? current : next);
         setError('');
+        if (next.state !== 'queued' && next.state !== 'running') return;
       } catch (reason) {
         if (controller.signal.aborted) return;
+        if (httpStatus >= 400 && httpStatus < 500 && httpStatus !== 408 && httpStatus !== 429) {
+          setStatus(current => httpStatus === 410 && current ? { ...current, state: 'expired' } : null);
+          setError(httpStatus === 410 ? '' : captureIssue(reason, 'Không tìm thấy phiên xử lý.'));
+          return;
+        }
         setError(captureIssue(reason, 'Mất kết nối khi kiểm tra trạng thái. Đang thử lại…'));
       }
       timer = setTimeout(poll, 1500);
@@ -55,10 +66,14 @@ export default function YoutubeDownload() {
   }, [active, token]);
 
   useEffect(() => {
-    if (status?.state !== 'ready') return;
-    const timer = setTimeout(() => setStatus({ ...status, state: 'expired' }), Math.max(0, status.expiresAt - Date.now()));
+    if (!status || (status.state !== 'ready' && status.state !== 'queued' && status.state !== 'running')) return;
+    const { expiresAt } = status;
+    const timer = setTimeout(() => {
+      setStatus(current => current && current.expiresAt === expiresAt ? { ...current, state: 'expired' } : current);
+      setError('');
+    }, Math.max(0, expiresAt - Date.now()));
     return () => clearTimeout(timer);
-  }, [status]);
+  }, [status?.state, status?.expiresAt]);
 
   async function submit() {
     const id = youtubeId(url);
@@ -66,15 +81,41 @@ export default function YoutubeDownload() {
     setBusy(true);
     setError('');
     setStatus(null);
+    downloadingToken.current = '';
     try {
       await ensureJobSession();
-      const key = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
+      if (retry.current?.id !== id) {
+        const key = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
+        retry.current = { id, token: key };
+      }
+      const key = retry.current.token;
       const response = await fetch('/api/video?tool=youtube&videoId=' + id, { method: 'POST', headers: { 'X-Job-Token': key } });
+      if ([400, 410, 413, 422].includes(response.status)) retry.current = null;
       const job = await readApiJson<{ expiresAt: number }>(response);
+      retry.current = null;
       setToken(key);
       setStatus({ state: 'queued', expiresAt: job.expiresAt });
     } catch (reason) { setError(captureIssue(reason, 'Không thể gửi yêu cầu.')); }
     finally { setBusy(false); }
+  }
+
+  function downloadResponse(event: SyntheticEvent<HTMLIFrameElement>) {
+    if (!token || downloadingToken.current !== token) return;
+    const response = event.currentTarget.contentDocument;
+    if (response?.URL === 'about:blank') return;
+    downloadingToken.current = '';
+    try {
+      const issue = JSON.parse(response?.body?.textContent ?? '');
+      if (issue?.errorCode === 'EXPIRED') {
+        setStatus(current => current ? { ...current, state: 'expired' } : current);
+      } else if (typeof issue?.error === 'string') {
+        setError(issue);
+      } else {
+        setError('Không thể tải kết quả.');
+      }
+    } catch {
+      setError('Không thể tải kết quả.');
+    }
   }
 
   async function cancel() {
@@ -91,7 +132,9 @@ export default function YoutubeDownload() {
   const labels = {
     queued: t('Đang chờ xử lý…', 'Queued…'), running: t('Đang tải video…', 'Downloading video…'),
     cancelled: t('Đã hủy.', 'Cancelled.'), expired: t('Tệp đã hết hạn.', 'The file has expired.'),
-    failed: t('Không tải được video này từ YouTube.', 'Could not download this video from YouTube.'),
+    failed: status?.errorCode === 'YOUTUBE_LIMIT'
+      ? t('Video vượt giới hạn dung lượng hoặc thời gian xử lý.', 'The video exceeds the size or processing time limit.')
+      : t('Không tải được video này từ YouTube.', 'Could not download this video from YouTube.'),
     ready: t('MP4 đã sẵn sàng.', 'MP4 is ready.'),
   };
   const stage = status?.state === 'running' ? status.stage : undefined;
@@ -138,6 +181,8 @@ export default function YoutubeDownload() {
               onBlur={() => setTouched(Boolean(url))} onPaste={() => setTouched(true)}
               aria-invalid={invalid} aria-describedby={invalid ? 'youtube-hint' : undefined}
               onChange={event => {
+                if (youtubeId(event.target.value) !== retry.current?.id) retry.current = null;
+                downloadingToken.current = '';
                 setUrl(event.target.value);
                 if (!event.target.value) setTouched(false);
                 setError('');
@@ -174,7 +219,10 @@ export default function YoutubeDownload() {
               <p>{t(`Tải xuống trước ${expires}`, `Download before ${expires}`)}</p>
             </div>
           </div>
-          <form action="/api/video/result" method="post">
+          <form action="/api/video/result" method="post" target={downloadTarget} onSubmit={() => {
+            downloadingToken.current = token;
+            setError('');
+          }}>
             <input type="hidden" name="token" value={token} />
             <button ref={downloadRef} className="action"><Download aria-hidden size={18} />{t('Tải MP4', 'Download MP4')}</button>
           </form>
@@ -183,6 +231,8 @@ export default function YoutubeDownload() {
           </button>
         </div>
       )}
+      <iframe name={downloadTarget} title={t('Tải xuống video', 'Video download')} hidden
+        sandbox="allow-same-origin allow-downloads" onLoad={downloadResponse} />
       {status && !active && !ready && (
         <p role="status" className={status.state === 'failed' ? 'workspace-error' : 'workspace-note'}>{label}</p>
       )}
