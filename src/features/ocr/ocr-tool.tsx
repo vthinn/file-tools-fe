@@ -116,7 +116,7 @@ export default function OcrTool() {
     action={{ label: m("Nhận dạng"), disabled: !file || locked, onClick: () => void start() }}
     progress={busy || (status && !ready) ? {
       label: busy && !pending ? (ready ? m("Đang chuẩn bị tải…") : m("Đang gửi tệp…")) : (status ? (status.error ? status : labels[status.state]) : ""),
-      working: locked, percent: status?.progress, error: status?.state === 'failed' || status?.state === 'expired',
+      working: locked, percent: status?.state === 'running' ? status.progress : undefined, error: status?.state === 'failed' || status?.state === 'expired',
       onCancel: pending ? () => void cancel() : undefined, cancelDisabled: busy,
     } : undefined}
     result={ready ? {

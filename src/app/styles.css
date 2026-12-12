@@ -169,14 +169,13 @@ button:disabled { opacity: .5; cursor: default; }
 .workspace-pane h2, .workspace-result h2 { font-size: 1rem; font-weight: 690; }
 .workspace-pane:only-child { grid-column: 1 / -1; }
 .workspace-pane h2 { margin-bottom: .8rem; }
-.workspace-result { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; background: #f7fcf8; border-color: #c9e8d3; }
+.workspace-result { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; }
+.workspace-result-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .workspace-result-info { display: flex; align-items: flex-start; gap: .7rem; }
 .workspace-success-icon { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: .65rem; color: #236343; background: #def4e5; flex: none; }
 .workspace-result p { font-size: .85rem; color: var(--color-muted); margin-top: .3rem; }
 .workspace-expiry { display: flex; align-items: center; gap: .35rem; font-variant-numeric: tabular-nums; }
-.workspace-progress p { font-size: .9rem; font-weight: 620; }
-.workspace-progress-bar { display: flex; align-items: center; gap: .6rem; margin-top: .6rem; font-variant-numeric: tabular-nums; font-size: .8rem; }
-.workspace-progress-bar progress { width: 100%; height: .7rem; accent-color: var(--color-accent); }
+.workspace-progress > p { font-size: .9rem; font-weight: 620; }
 .workspace-action { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
 .workspace-error { display: flex; align-items: flex-start; gap: .5rem; font-size: .875rem; color: var(--color-danger); border: 1px solid #f4c7cf; background: #fff1f2; border-radius: .65rem; padding: .65rem .8rem; }
 .workspace-error svg { flex: none; }
@@ -200,7 +199,11 @@ button:disabled { opacity: .5; cursor: default; }
 @media (max-width: 560px) {
   .hub-grid, .workspace-split { grid-template-columns: minmax(0, 1fr); }
   .hub-search kbd { display: none; }
-  .workspace-action .action { width: 100%; }
+  .workspace-action .action, .workspace-result-actions, .workspace-result-actions .action { width: 100%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-result { transition: opacity 180ms cubic-bezier(.23, 1, .32, 1); }
+  @starting-style { .workspace-result { opacity: 0; } }
 }
 @media (prefers-reduced-motion: reduce) {
   .hub-card { transition: none; }

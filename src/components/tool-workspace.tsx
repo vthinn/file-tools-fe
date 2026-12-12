@@ -2,6 +2,7 @@
 
 import { translateIssue } from '../i18n/api-errors';
 import type { Issue } from '../i18n/api-errors';
+import { JobProgress } from './job-progress';
 import { useLanguage } from '../i18n/client';
 
 import { useEffect, useRef, useState } from 'react';
@@ -82,7 +83,7 @@ export type WorkspaceResult = {
   disabled?: boolean;
 };
 
-function ResultCard({ title, summary, expiresAt, downloadLabel, onDownload, downloadLink, nextAction, onReset, disabled }: WorkspaceResult) {
+function ResultCard({ title, summary, expiresAt, downloadLabel, onDownload, downloadLink, nextAction, onReset, disabled, downloadStatus }: WorkspaceResult & { downloadStatus?: string }) {
   const { t, m } = useLanguage();
   const [remaining, setRemaining] = useState<number>();
   useEffect(() => {
@@ -100,11 +101,12 @@ function ResultCard({ title, summary, expiresAt, downloadLabel, onDownload, down
       <span className="workspace-success-icon"><Check size={20} aria-hidden /></span>
       <div>
         <h2>{m(title)}</h2>
+        <div role="status">{downloadStatus && <p>{downloadStatus}</p>}</div>
         {summary && <p>{summary}</p>}
         {countdown && <p className="workspace-expiry"><Clock3 size={14} aria-hidden /> {t('Hết hạn tải sau', 'Download expires in')} {countdown}</p>}
       </div>
     </div>
-    <div className="flex flex-wrap gap-2">
+    <div className="workspace-result-actions">
       {downloadLink && !disabled && remaining !== 0 ? (
         <a className="action" href={downloadLink.href} download={downloadLink.name}>
           <Download size={17} aria-hidden /> {m(downloadLabel)}
@@ -138,9 +140,8 @@ type ToolWorkspaceProps = {
 
 export function ToolWorkspace({ dropzone, preview, settings, action, secondaryAction, progress, result, error, note }: ToolWorkspaceProps) {
   const { t, m, locale } = useLanguage();
-  const percent = progress?.percent;
-  const hasPercent = typeof percent === 'number' && Number.isFinite(percent);
-  const value = hasPercent ? Math.min(100, Math.max(0, Math.round(percent))) : undefined;
+  const processing = !!progress?.working && !result && !progress.error;
+  const label = progress && (typeof progress.label === 'string' ? m(progress.label) : translateIssue(locale, progress.label));
   return (
     <div className="tool-workspace">
       <ToolDropzone {...dropzone} />
@@ -154,21 +155,17 @@ export function ToolWorkspace({ dropzone, preview, settings, action, secondaryAc
           {settings}
         </section>}
       </div>}
-      {progress && <section className="workspace-progress" aria-label={t('Trạng thái xử lý', 'Job status')}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p role={progress.error ? 'alert' : 'status'} className={progress.error ? 'text-danger' : undefined}>
-            {typeof progress.label === 'string' ? m(progress.label) : translateIssue(locale, progress.label)}
-          </p>
-          {progress.onCancel && <button className="action secondary" type="button" disabled={progress.cancelDisabled}
-            onClick={progress.onCancel}><X size={16} aria-hidden /> {t('Hủy job', 'Cancel job')}</button>}
-        </div>
-        {progress.working && <div className="workspace-progress-bar">
-          <progress aria-label={t('Tiến trình xử lý', 'Job progress')} max={100} value={value} />
-          {hasPercent && <span>{value}%</span>}
-        </div>}
+      {progress && label && !result && <section className="workspace-progress" aria-label={t('Trạng thái xử lý', 'Job status')}>
+        {processing ? (
+          <JobProgress label={label} accessibleLabel={t('Tiến trình xử lý', 'Job progress')} percent={progress.percent}
+            action={progress.onCancel && <button className="action secondary" type="button" disabled={progress.cancelDisabled}
+              onClick={progress.onCancel}><X size={16} aria-hidden /> {t('Hủy job', 'Cancel job')}</button>} />
+        ) : (
+          <p role={progress.error ? 'alert' : 'status'} className={progress.error ? 'text-danger' : undefined}>{label}</p>
+        )}
       </section>}
       {error && <p className="workspace-error" role="alert"><AlertCircle size={17} aria-hidden /> {typeof error === 'string' ? m(error) : translateIssue(locale, error)}</p>}
-      {result ? <ResultCard {...result} /> : (
+      {result ? <ResultCard {...result} downloadStatus={label} /> : !processing && (
         <div className="workspace-action">
           <button type={'submit' in action ? 'submit' : 'button'} className="action" disabled={action.disabled}
             onClick={'onClick' in action ? action.onClick : undefined}>{m(action.label)}</button>

@@ -64,6 +64,7 @@ export const catalog: readonly ToolCard[] = [
   { href: '/word-to-pdf', title: 'Word sang PDF', description: 'Chuyển tài liệu Word .docx thành PDF.', category: 'office', group: 'pdf', icon: FileText, keywords: 'chuyển docx office libreoffice' },
   { href: '/pdf/compress', title: 'Nén PDF', description: 'Giữ nguyên chất lượng hoặc nén mạnh để giảm dung lượng.', category: 'pdf', icon: Maximize2, keywords: 'giảm dung lượng làm nhỏ tệp chất lượng' },
   { href: '/pdf-to-xlsx', title: 'PDF sang Excel', description: 'Trích bảng có đường kẻ và giữ mã có số 0 ở đầu.', category: 'office', tone: 'excel', icon: Sheet, keywords: 'giữ số 0 số không số 0 đầu bảng xlsx' },
+  { href: '/video/youtube', title: 'Tải video YouTube', description: 'Dán liên kết YouTube để tải video dưới dạng MP4.', category: 'video', icon: FileVideo, keywords: 'youtube link mp4 download tải video' },
   { href: '/video/trim', title: videoToolNames.trim, description: 'Xem trước và chọn chính xác đoạn video cần giữ.', category: 'video', icon: Scissors, keywords: 'mp4 trim mốc đầu mốc cuối timeline' },
   { href: '/ocr', title: 'OCR tiếng Việt', description: 'Nhận dạng ảnh và PDF scan. Tải TXT hoặc PDF tìm kiếm.', category: 'ocr', icon: ScanLine, keywords: 'nhận diện văn bản tìm kiếm chữ scan tesseract việt anh' },
   { href: '/pdf-to-docx', title: 'PDF sang Word', description: 'Tái dựng chữ, ảnh và bảng có đường kẻ trong Word.', category: 'office', icon: FileText, keywords: 'docx sửa chỉnh sửa văn bản' },

@@ -15,7 +15,7 @@ async function switchToEnglish(page) {
   await page.getByRole('button', { name: 'English', exact: true }).click();
 }
 
-test('all 29 workspaces open in Vietnamese and English on desktop and mobile', {
+test('all 30 workspaces open in Vietnamese and English on desktop and mobile', {
   skip: !(fixtures && video) && 'Set TEST_LOCALE_FIXTURES and TEST_VIDEO',
 }, async () => {
   const browser = await launch();
@@ -32,14 +32,14 @@ test('all 29 workspaces open in Vietnamese and English on desktop and mobile', {
       if (locale === 'en') await switchToEnglish(page);
       await page.waitForFunction(value => window.document.documentElement.lang === value, locale);
       const cards = page.locator('.hub-grid .hub-card');
-      await page.locator('.hub-results-heading').getByText(locale === 'en' ? '29 tools' : '29 công cụ', { exact: true }).waitFor();
+      await page.locator('.hub-results-heading').getByText(locale === 'en' ? '30 tools' : '30 công cụ', { exact: true }).waitFor();
       const showMore = page.getByRole('button', { name: locale === 'en' ? /^Show \d+ more tools$/ : /^Hiện thêm \d+ công cụ$/ });
       while (await showMore.isVisible()) {
         const count = await cards.count();
         await showMore.click();
         await page.waitForFunction(previous => document.querySelectorAll('.hub-grid .hub-card').length > previous, count);
       }
-      assert.equal(await cards.count(), 29);
+      assert.equal(await cards.count(), 30);
       const tools = await cards.evaluateAll(links => links.map(link => ({
         href: link.getAttribute('href'), title: link.querySelector('h3').textContent,
       })));
@@ -55,6 +55,14 @@ test('all 29 workspaces open in Vietnamese and English on desktop and mobile', {
         assert.ok((await page.title()).length > 0, href);
         if (locale === 'en') assert.ok((await page.title()).includes(title), href);
 
+        if (href === '/video/youtube') {
+          for (const width of widths) {
+            await page.setViewportSize({ width, height: 900 });
+            await page.getByLabel(locale === 'en' ? 'YouTube link' : 'Liên kết YouTube').waitFor();
+            assert.ok(await page.evaluate(() => window.document.documentElement.scrollWidth <= innerWidth + 1));
+          }
+          continue;
+        }
         const office = { '/word-to-pdf': 'docx', '/excel-to-pdf': 'xlsx', '/pptx-to-pdf': 'pptx' };
         let input = pdf('sample.pdf');
         let filename = 'sample.pdf';

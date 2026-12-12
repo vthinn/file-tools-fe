@@ -64,7 +64,7 @@ test('top navigation opens three tool groups and Tất cả công cụ returns t
     const video = navigation.getByRole('link', { name: 'Công cụ Video', exact: true });
     await video.click();
     await page.getByRole('heading', { level: 1, name: 'Công cụ Video' }).waitFor();
-    assert.deepEqual((await page.locator('.hub-card h3').allTextContents()).filter(title => title !== 'Chuyển sang MP4' && title !== 'Ghép Video' && title !== 'Xoay Video' && title !== 'Tắt tiếng Video' && title !== 'Đổi khung hình' && title !== 'Trích xuất âm thanh'), ['Cắt Video', 'Nén Video']);
+    assert.deepEqual((await page.locator('.hub-card h3').allTextContents()).filter(title => title !== 'Chuyển sang MP4' && title !== 'Ghép Video' && title !== 'Xoay Video' && title !== 'Tắt tiếng Video' && title !== 'Đổi khung hình' && title !== 'Trích xuất âm thanh'), ['Tải video YouTube', 'Cắt Video', 'Nén Video']);
     assert.equal(await video.getAttribute('aria-current'), 'page');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.getByRole('link', { name: /Cắt Video.*Xem trước/ }).click();
@@ -100,6 +100,7 @@ test('video workspace accepts a file, exposes timeline, and downloads a real job
     await page.getByRole('button', { name: 'Cắt Video', exact: true }).click();
     const ready = page.getByRole('region', { name: 'Kết quả xử lý' });
     await ready.getByText(/Hết hạn tải sau/).waitFor({ timeout: 25000 });
+    assert.equal(await page.getByRole('progressbar', { includeHidden: true }).count(), 0);
     if (process.env.WORKSPACE_SCREENSHOT) await page.screenshot({ path: process.env.WORKSPACE_SCREENSHOT, fullPage: true });
     const event = page.waitForEvent('download');
     await ready.getByRole('button', { name: 'Tải MP4' }).click();
@@ -134,6 +135,10 @@ test('workspace sends cancellation and removes its progress control', {
     await page.locator('input[type=file]').setInputFiles(process.env.TEST_VIDEO);
     await page.getByRole('button', { name: 'Nén Video', exact: true }).click();
     await page.getByText('42%').waitFor();
+    assert.equal(await page.getByRole('progressbar').getAttribute('value'), '42');
+    assert.equal(await page.getByRole('button', { name: 'Nén Video', exact: true }).count(), 0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.getByRole('button', { name: 'Hủy job', exact: true }).click();
     await page.getByText('Đã hủy job.').waitFor();
     assert.equal(cancelled, true);
