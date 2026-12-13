@@ -7,7 +7,7 @@ import styles from './youtube-download.module.css';
 import { useLanguage } from '../../i18n/client';
 import { captureIssue, readApiJson, translateIssue, type Issue } from '../../i18n/api-errors';
 import { ensureJobSession } from '../job-runtime/session-client';
-import { facebookVideoLink, isFacebookVideoHost, type FacebookLinkKind, type VideoStatus } from './contract';
+import { facebookVideoLink, isFacebookVideoHost, isTikTokVideoHost, tiktokVideoLink, type FacebookLinkKind, type VideoStatus } from './contract';
 
 function youtubeId(text: string) {
   try {
@@ -22,11 +22,11 @@ function youtubeId(text: string) {
   } catch { return null; }
 }
 
-function plannedProvider(text: string) {
+function linkProvider(text: string) {
   try {
     const url = new URL(text.trim());
     if (isFacebookVideoHost(url.hostname)) return 'Facebook';
-    if (['tiktok.com', 'www.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com'].includes(url.hostname)) return 'TikTok';
+    if (isTikTokVideoHost(url.hostname)) return 'TikTok';
   } catch { return null; }
   return null;
 }
@@ -38,9 +38,10 @@ function directLink(text: string) {
   } catch { return null; }
 }
 
-export default function YoutubeDownload({ allowDirect = false, facebook = {} }: {
+export default function YoutubeDownload({ allowDirect = false, facebook = {}, tiktok = false }: {
   allowDirect?: boolean;
   facebook?: Partial<Record<FacebookLinkKind, boolean>>;
+  tiktok?: boolean;
 }) {
   const { t, locale } = useLanguage();
   const [url, setUrl] = useState('');
@@ -97,9 +98,11 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {} }: 
   function selection(text: string) {
     const id = youtubeId(text);
     if (id) return { id, videoId: id };
-    const provider = allowDirect ? plannedProvider(text) : null;
+    const provider = allowDirect ? linkProvider(text) : null;
     const facebookLink = provider === 'Facebook' ? facebookVideoLink(text.trim()) : null;
-    const link = allowDirect && (!provider || (facebookLink && facebook[facebookLink.kind])) ? directLink(text) : null;
+    const supported = !provider || (facebookLink && facebook[facebookLink.kind]) ||
+      (provider === 'TikTok' && tiktok && tiktokVideoLink(text.trim()));
+    const link = allowDirect && supported ? directLink(text) : null;
     return link ? { id: link, link } : null;
   }
 
@@ -201,12 +204,25 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {} }: 
   const ready = status?.state === 'ready';
   const videoId = youtubeId(url);
   const valid = Boolean(selection(url));
-  const provider = allowDirect ? plannedProvider(url) : null;
+  const provider = allowDirect ? linkProvider(url) : null;
   const facebookLink = provider === 'Facebook' ? facebookVideoLink(url.trim()) : null;
+  const tiktokLink = provider === 'TikTok' ? tiktokVideoLink(url.trim()) : null;
+  const tiktokLabel = tiktokLink?.kind === 'short' ? t('Link TikTok rút gọn', 'TikTok short link')
+    : tiktokLink ? 'TikTok' : '';
   const facebookLabel = facebookLink?.kind === 'video' ? 'Facebook Video'
     : facebookLink?.kind === 'reel' ? 'Facebook Reels'
       : facebookLink ? t('Link chia sẻ Facebook', 'Facebook share link') : '';
+  const sourceLabel = facebookLabel || tiktokLabel;
   const invalid = Boolean(provider && !valid) || (touched && Boolean(url) && !valid);
+  let invalidMessage = allowDirect ? t('Nhập link HTTPS của video.', 'Enter an HTTPS video link.')
+    : t('Nhập link HTTPS của một video YouTube.', 'Enter an HTTPS link to a YouTube video.');
+  if (provider) invalidMessage = t(`Nguồn ${provider} chưa được bật.`, `${provider} downloads are unavailable.`);
+  if (provider === 'Facebook' && !facebookLink) {
+    invalidMessage = t('Dán liên kết Facebook Video, Reel hoặc link chia sẻ video.', 'Paste a Facebook Video, Reel or video share link.');
+  }
+  if (provider === 'TikTok' && !tiktokLink) {
+    invalidMessage = t('Dán liên kết của một video TikTok.', 'Paste a link to one TikTok video.');
+  }
   const expires = ready ? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(status.expiresAt) : '';
 
   // Follow the action that just disappeared, without moving focus from other controls.
@@ -225,7 +241,7 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {} }: 
       }}>
         <div className={styles.label}>
           <label htmlFor="youtube-link">{allowDirect ? t('Liên kết video', 'Video link') : t('Liên kết YouTube', 'YouTube link')}</label>
-          {facebookLabel ? <span>{facebookLabel}</span>
+          {sourceLabel ? <span>{sourceLabel}</span>
             : (showProgress || ready) && (videoId ? <span>ID {videoId}</span> : <span>{t('MP4 trực tiếp', 'Direct MP4')}</span>)}
         </div>
         <div className={styles.row}>
@@ -244,7 +260,7 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {} }: 
                 setStatus(null);
               }} />
             {invalid && <p id="youtube-hint" className={styles.invalid}>
-              {provider === 'Facebook' && !facebookLink ? t('Dán liên kết Facebook Video, Reel hoặc link chia sẻ video.', 'Paste a Facebook Video, Reel or video share link.') : provider ? t(`Nguồn ${provider} chưa được bật.`, `${provider} downloads are unavailable.`) : allowDirect ? t('Nhập link HTTPS của video.', 'Enter an HTTPS video link.') : t('Nhập link HTTPS của một video YouTube.', 'Enter an HTTPS link to a YouTube video.')}
+              {invalidMessage}
             </p>}
           </div>
           {!showProgress && !ready && (

@@ -19,7 +19,7 @@ export default async function DownloadVideoPage() {
         <span className="hub-icon" data-tone="video" aria-hidden><FileVideo size={28} /></span>
         <div><ToolHeading {...tool} /></div>
       </div>
-      <YoutubeDownload allowDirect facebook={facebook} />
+      <YoutubeDownload allowDirect facebook={facebook} tiktok={enabled.tiktokVideo === true} />
     </div>
   );
 }
