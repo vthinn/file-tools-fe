@@ -7,7 +7,7 @@ import styles from './youtube-download.module.css';
 import { useLanguage } from '../../i18n/client';
 import { captureIssue, readApiJson, translateIssue, type Issue } from '../../i18n/api-errors';
 import { ensureJobSession } from '../job-runtime/session-client';
-import type { VideoStatus } from './contract';
+import { facebookVideoLink, isFacebookVideoHost, type FacebookLinkKind, type VideoStatus } from './contract';
 
 function youtubeId(text: string) {
   try {
@@ -25,7 +25,7 @@ function youtubeId(text: string) {
 function plannedProvider(text: string) {
   try {
     const url = new URL(text.trim());
-    if (['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.watch'].includes(url.hostname)) return 'Facebook';
+    if (isFacebookVideoHost(url.hostname)) return 'Facebook';
     if (['tiktok.com', 'www.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com'].includes(url.hostname)) return 'TikTok';
   } catch { return null; }
   return null;
@@ -38,7 +38,10 @@ function directLink(text: string) {
   } catch { return null; }
 }
 
-export default function YoutubeDownload({ allowDirect = false }: { allowDirect?: boolean }) {
+export default function YoutubeDownload({ allowDirect = false, facebook = {} }: {
+  allowDirect?: boolean;
+  facebook?: Partial<Record<FacebookLinkKind, boolean>>;
+}) {
   const { t, locale } = useLanguage();
   const [url, setUrl] = useState('');
   const [touched, setTouched] = useState(false);
@@ -94,7 +97,9 @@ export default function YoutubeDownload({ allowDirect = false }: { allowDirect?:
   function selection(text: string) {
     const id = youtubeId(text);
     if (id) return { id, videoId: id };
-    const link = allowDirect && !plannedProvider(text) ? directLink(text) : null;
+    const provider = allowDirect ? plannedProvider(text) : null;
+    const facebookLink = provider === 'Facebook' ? facebookVideoLink(text.trim()) : null;
+    const link = allowDirect && (!provider || (facebookLink && facebook[facebookLink.kind])) ? directLink(text) : null;
     return link ? { id: link, link } : null;
   }
 
@@ -164,6 +169,8 @@ export default function YoutubeDownload({ allowDirect = false }: { allowDirect?:
   const directError = (() => {
     switch (status?.errorCode) {
       case 'SOURCE_BLOCKED': return t('Nguồn video chưa được hỗ trợ.', 'This video source is unsupported.');
+      case 'ACCESS_REQUIRED': return t('Video này chưa có nguồn MP4 được cấp quyền.', 'This video has no approved MP4 source.');
+      case 'MULTIPLE_VIDEOS': return t('Dán liên kết của một video cụ thể.', 'Paste a link to one specific video.');
       case 'SOURCE_EXPIRED': return t('Liên kết nguồn đã hết hạn.', 'The source link has expired.');
       case 'DOWNLOAD_LIMIT': return t('Video vượt giới hạn dung lượng hoặc thời gian.', 'The video exceeds the size or time limit.');
       case 'OUTPUT_INVALID': return t('Nguồn không trả về video MP4 hợp lệ.', 'The source did not return a valid MP4 video.');
@@ -179,7 +186,8 @@ export default function YoutubeDownload({ allowDirect = false }: { allowDirect?:
     ready: t('MP4 đã sẵn sàng.', 'MP4 is ready.'),
   };
   const stage = status?.state === 'running' ? status.stage : undefined;
-  const label = stage === 'mux' ? t('Đang tạo MP4…', 'Preparing MP4…')
+  const label = stage === 'resolve' ? t('Đang kiểm tra liên kết…', 'Checking link…')
+    : stage === 'mux' ? t('Đang tạo MP4…', 'Preparing MP4…')
     : stage === 'encode' ? t('Đang chuyển mã…', 'Encoding…')
       : status ? labels[status.state] : t('Đang gửi yêu cầu…', 'Submitting…');
   const percent = status?.state === 'running' ? status.progress : undefined;
@@ -194,7 +202,11 @@ export default function YoutubeDownload({ allowDirect = false }: { allowDirect?:
   const videoId = youtubeId(url);
   const valid = Boolean(selection(url));
   const provider = allowDirect ? plannedProvider(url) : null;
-  const invalid = Boolean(provider) || (touched && Boolean(url) && !valid);
+  const facebookLink = provider === 'Facebook' ? facebookVideoLink(url.trim()) : null;
+  const facebookLabel = facebookLink?.kind === 'video' ? 'Facebook Video'
+    : facebookLink?.kind === 'reel' ? 'Facebook Reels'
+      : facebookLink ? t('Link chia sẻ Facebook', 'Facebook share link') : '';
+  const invalid = Boolean(provider && !valid) || (touched && Boolean(url) && !valid);
   const expires = ready ? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(status.expiresAt) : '';
 
   // Follow the action that just disappeared, without moving focus from other controls.
@@ -213,7 +225,8 @@ export default function YoutubeDownload({ allowDirect = false }: { allowDirect?:
       }}>
         <div className={styles.label}>
           <label htmlFor="youtube-link">{allowDirect ? t('Liên kết video', 'Video link') : t('Liên kết YouTube', 'YouTube link')}</label>
-          {(showProgress || ready) && (videoId ? <span>ID {videoId}</span> : <span>{t('MP4 trực tiếp', 'Direct MP4')}</span>)}
+          {facebookLabel ? <span>{facebookLabel}</span>
+            : (showProgress || ready) && (videoId ? <span>ID {videoId}</span> : <span>{t('MP4 trực tiếp', 'Direct MP4')}</span>)}
         </div>
         <div className={styles.row}>
           <div className={styles.field}>
@@ -231,7 +244,7 @@ export default function YoutubeDownload({ allowDirect = false }: { allowDirect?:
                 setStatus(null);
               }} />
             {invalid && <p id="youtube-hint" className={styles.invalid}>
-              {provider ? t(`Nguồn ${provider} chưa được bật.`, `${provider} downloads are unavailable.`) : allowDirect ? t('Nhập link HTTPS của video.', 'Enter an HTTPS video link.') : t('Nhập link HTTPS của một video YouTube.', 'Enter an HTTPS link to a YouTube video.')}
+              {provider === 'Facebook' && !facebookLink ? t('Dán liên kết Facebook Video, Reel hoặc link chia sẻ video.', 'Paste a Facebook Video, Reel or video share link.') : provider ? t(`Nguồn ${provider} chưa được bật.`, `${provider} downloads are unavailable.`) : allowDirect ? t('Nhập link HTTPS của video.', 'Enter an HTTPS video link.') : t('Nhập link HTTPS của một video YouTube.', 'Enter an HTTPS link to a YouTube video.')}
             </p>}
           </div>
           {!showProgress && !ready && (
