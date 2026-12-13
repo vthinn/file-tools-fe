@@ -22,7 +22,23 @@ function youtubeId(text: string) {
   } catch { return null; }
 }
 
-export default function YoutubeDownload() {
+function plannedProvider(text: string) {
+  try {
+    const url = new URL(text.trim());
+    if (['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.watch'].includes(url.hostname)) return 'Facebook';
+    if (['tiktok.com', 'www.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com'].includes(url.hostname)) return 'TikTok';
+  } catch { return null; }
+  return null;
+}
+
+function directLink(text: string) {
+  try {
+    const url = new URL(text.trim());
+    return url.protocol === 'https:' && !url.username && !url.password && !url.port && !url.hash ? url.href : null;
+  } catch { return null; }
+}
+
+export default function YoutubeDownload({ allowDirect = false }: { allowDirect?: boolean }) {
   const { t, locale } = useLanguage();
   const [url, setUrl] = useState('');
   const [touched, setTouched] = useState(false);
@@ -75,8 +91,17 @@ export default function YoutubeDownload() {
     return () => clearTimeout(timer);
   }, [status?.state, status?.expiresAt]);
 
+  function selection(text: string) {
+    const id = youtubeId(text);
+    if (id) return { id, videoId: id };
+    const link = allowDirect && !plannedProvider(text) ? directLink(text) : null;
+    return link ? { id: link, link } : null;
+  }
+
   async function submit() {
-    const id = youtubeId(url);
+    const selected = selection(url);
+    if (!selected) return;
+    const { id } = selected;
     if (!id || busy || active) return;
     setBusy(true);
     setError('');
@@ -89,7 +114,13 @@ export default function YoutubeDownload() {
         retry.current = { id, token: key };
       }
       const key = retry.current.token;
-      const response = await fetch('/api/video?tool=youtube&videoId=' + id, { method: 'POST', headers: { 'X-Job-Token': key } });
+      const response = selected.link
+        ? await fetch('/api/video?tool=download-link', {
+          method: 'POST',
+          headers: { 'X-Job-Token': key, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: selected.link }),
+        })
+        : await fetch('/api/video?tool=youtube&videoId=' + selected.videoId, { method: 'POST', headers: { 'X-Job-Token': key } });
       if ([400, 410, 413, 422].includes(response.status)) retry.current = null;
       const job = await readApiJson<{ expiresAt: number }>(response);
       retry.current = null;
@@ -129,10 +160,20 @@ export default function YoutubeDownload() {
     finally { setBusy(false); }
   }
 
+  const direct = allowDirect && !youtubeId(url);
+  const directError = (() => {
+    switch (status?.errorCode) {
+      case 'SOURCE_BLOCKED': return t('Nguồn video chưa được hỗ trợ.', 'This video source is unsupported.');
+      case 'SOURCE_EXPIRED': return t('Liên kết nguồn đã hết hạn.', 'The source link has expired.');
+      case 'DOWNLOAD_LIMIT': return t('Video vượt giới hạn dung lượng hoặc thời gian.', 'The video exceeds the size or time limit.');
+      case 'OUTPUT_INVALID': return t('Nguồn không trả về video MP4 hợp lệ.', 'The source did not return a valid MP4 video.');
+      default: return t('Không tải được MP4 từ nguồn này.', 'Could not fetch MP4 from this source.');
+    }
+  })();
   const labels = {
     queued: t('Đang chờ xử lý…', 'Queued…'), running: t('Đang tải video…', 'Downloading video…'),
     cancelled: t('Đã hủy.', 'Cancelled.'), expired: t('Tệp đã hết hạn.', 'The file has expired.'),
-    failed: status?.errorCode === 'YOUTUBE_LIMIT'
+    failed: direct ? directError : status?.errorCode === 'YOUTUBE_LIMIT'
       ? t('Video vượt giới hạn dung lượng hoặc thời gian xử lý.', 'The video exceeds the size or processing time limit.')
       : t('Không tải được video này từ YouTube.', 'Could not download this video from YouTube.'),
     ready: t('MP4 đã sẵn sàng.', 'MP4 is ready.'),
@@ -151,8 +192,9 @@ export default function YoutubeDownload() {
   const showProgress = active || (busy && !status);
   const ready = status?.state === 'ready';
   const videoId = youtubeId(url);
-  const valid = Boolean(videoId);
-  const invalid = touched && Boolean(url) && !valid;
+  const valid = Boolean(selection(url));
+  const provider = allowDirect ? plannedProvider(url) : null;
+  const invalid = Boolean(provider) || (touched && Boolean(url) && !valid);
   const expires = ready ? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(status.expiresAt) : '';
 
   // Follow the action that just disappeared, without moving focus from other controls.
@@ -170,18 +212,18 @@ export default function YoutubeDownload() {
         else if (!ready) void submit();
       }}>
         <div className={styles.label}>
-          <label htmlFor="youtube-link">{t('Liên kết YouTube', 'YouTube link')}</label>
-          {(showProgress || ready) && <span>ID {videoId}</span>}
+          <label htmlFor="youtube-link">{allowDirect ? t('Liên kết video', 'Video link') : t('Liên kết YouTube', 'YouTube link')}</label>
+          {(showProgress || ready) && (videoId ? <span>ID {videoId}</span> : <span>{t('MP4 trực tiếp', 'Direct MP4')}</span>)}
         </div>
         <div className={styles.row}>
           <div className={styles.field}>
             <Link2 aria-hidden size={19} />
-            <input id="youtube-link" type="url" value={url} maxLength={2048}
-              placeholder="https://www.youtube.com/watch?v=…" disabled={active || busy}
+            <input id="youtube-link" type="url" value={url} maxLength={allowDirect ? 4096 : 2048}
+              placeholder={allowDirect ? "https://…/video.mp4" : "https://www.youtube.com/watch?v=…"} disabled={active || busy}
               onBlur={() => setTouched(Boolean(url))} onPaste={() => setTouched(true)}
               aria-invalid={invalid} aria-describedby={invalid ? 'youtube-hint' : undefined}
               onChange={event => {
-                if (youtubeId(event.target.value) !== retry.current?.id) retry.current = null;
+                if (selection(event.target.value)?.id !== retry.current?.id) retry.current = null;
                 downloadingToken.current = '';
                 setUrl(event.target.value);
                 if (!event.target.value) setTouched(false);
@@ -189,7 +231,7 @@ export default function YoutubeDownload() {
                 setStatus(null);
               }} />
             {invalid && <p id="youtube-hint" className={styles.invalid}>
-              {t('Nhập link HTTPS của một video YouTube.', 'Enter an HTTPS link to a YouTube video.')}
+              {provider ? t(`Nguồn ${provider} chưa được bật.`, `${provider} downloads are unavailable.`) : allowDirect ? t('Nhập link HTTPS của video.', 'Enter an HTTPS video link.') : t('Nhập link HTTPS của một video YouTube.', 'Enter an HTTPS link to a YouTube video.')}
             </p>}
           </div>
           {!showProgress && !ready && (
@@ -202,7 +244,7 @@ export default function YoutubeDownload() {
 
       {showProgress && (
         <div ref={progressRef} tabIndex={-1} className={styles.bottom}>
-          <JobProgress label={label} accessibleLabel={t('Tiến trình tải YouTube', 'YouTube download progress')}
+          <JobProgress label={label} accessibleLabel={direct ? t('Tiến trình tải video', 'Video download progress') : t('Tiến trình tải YouTube', 'YouTube download progress')}
             percent={percent} measurement={measurement || undefined} phase={stage}
             action={active && <button type="button" className="action secondary" disabled={busy} onClick={cancel}>
               <X size={16} aria-hidden />{busy ? t('Đang hủy…', 'Cancelling…') : t('Hủy', 'Cancel')}
@@ -216,6 +258,7 @@ export default function YoutubeDownload() {
             <span className="workspace-success-icon"><CircleCheck aria-hidden size={22} /></span>
             <div>
               <strong>{label}</strong>
+              {direct && status.result?.inputHadAudio === false && <p>{t('Video nguồn không có tiếng.', 'The source video has no audio.')}</p>}
               <p>{t(`Tải xuống trước ${expires}`, `Download before ${expires}`)}</p>
             </div>
           </div>

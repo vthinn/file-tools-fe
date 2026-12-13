@@ -55,6 +55,8 @@ const generic: Record<string, [string, string]> = {
   UPLOAD_TIMEOUT: ['Upload quá thời gian cho phép.', 'The upload timed out.'],
   PAYLOAD_TOO_LARGE: ['Tệp vượt giới hạn dung lượng.', 'The file exceeds the size limit.'],
   INVALID_FILE: ['Tệp không hợp lệ.', 'The file is invalid.'],
+  INVALID_URL: ['Liên kết không hợp lệ.', 'The video link is invalid.'],
+  SOURCE_BLOCKED: ['Nguồn video chưa được hỗ trợ.', 'This video source is unsupported.'],
   RATE_LIMITED: ['Quá nhiều yêu cầu. Hãy thử lại sau.', 'Too many requests. Try again later.'],
   SERVICE_UNAVAILABLE: ['Dịch vụ xử lý tạm thời không khả dụng. Hãy thử lại.', 'Processing is temporarily unavailable. Try again.'],
   JOB_FAILED: ['Không thể xử lý tệp.', 'Could not process the file.'],
