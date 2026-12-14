@@ -7,7 +7,7 @@ import styles from './youtube-download.module.css';
 import { useLanguage } from '../../i18n/client';
 import { captureIssue, readApiJson, translateIssue, type Issue } from '../../i18n/api-errors';
 import { ensureJobSession } from '../job-runtime/session-client';
-import { facebookVideoLink, instagramVideoLink, isFacebookVideoHost, isInstagramVideoHost, isTikTokVideoHost, tiktokVideoLink, type FacebookLinkKind, type VideoStatus } from './contract';
+import { facebookVideoLink, instagramVideoLink, isFacebookVideoHost, isInstagramVideoHost, isTikTokVideoHost, isTwitterVideoHost, tiktokVideoLink, twitterVideoLink, type FacebookLinkKind, type VideoStatus } from './contract';
 
 function youtubeId(text: string) {
   try {
@@ -28,6 +28,7 @@ function linkProvider(text: string) {
     if (isFacebookVideoHost(url.hostname)) return 'Facebook';
     if (isTikTokVideoHost(url.hostname)) return 'TikTok';
     if (isInstagramVideoHost(url.hostname)) return 'Instagram';
+    if (isTwitterVideoHost(url.hostname)) return 'X (Twitter)';
   } catch { return null; }
   return null;
 }
@@ -39,11 +40,12 @@ function directLink(text: string) {
   } catch { return null; }
 }
 
-export default function YoutubeDownload({ allowDirect = false, facebook = {}, tiktok = false, instagram = false }: {
+export default function YoutubeDownload({ allowDirect = false, facebook = {}, tiktok = false, instagram = false, twitter = false }: {
   allowDirect?: boolean;
   facebook?: Partial<Record<FacebookLinkKind, boolean>>;
   tiktok?: boolean;
   instagram?: boolean;
+  twitter?: boolean;
 }) {
   const { t, locale } = useLanguage();
   const [url, setUrl] = useState('');
@@ -104,7 +106,8 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
     const facebookLink = provider === 'Facebook' ? facebookVideoLink(text.trim()) : null;
     const supported = !provider || (facebookLink && facebook[facebookLink.kind]) ||
       (provider === 'TikTok' && tiktok && tiktokVideoLink(text.trim())) ||
-      (provider === 'Instagram' && instagram && instagramVideoLink(text.trim()));
+      (provider === 'Instagram' && instagram && instagramVideoLink(text.trim())) ||
+      (provider === 'X (Twitter)' && twitter && twitterVideoLink(text.trim()));
     const link = allowDirect && supported ? directLink(text) : null;
     return link ? { id: link, link } : null;
   }
@@ -217,7 +220,8 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
       : facebookLink ? t('Link chia sẻ Facebook', 'Facebook share link') : '';
   const instagramLink = provider === 'Instagram' ? instagramVideoLink(url.trim()) : null;
   const instagramLabel = instagramLink?.kind === 'reel' ? 'Instagram Reels' : instagramLink ? 'Instagram Video' : '';
-  const sourceLabel = facebookLabel || tiktokLabel || instagramLabel;
+  const twitterLink = provider === 'X (Twitter)' ? twitterVideoLink(url.trim()) : null;
+  const sourceLabel = facebookLabel || tiktokLabel || instagramLabel || (twitterLink ? 'X (Twitter)' : '');
   const invalid = Boolean(provider && !valid) || (touched && Boolean(url) && !valid);
   let invalidMessage = allowDirect ? t('Nhập link HTTPS của video.', 'Enter an HTTPS video link.')
     : t('Nhập link HTTPS của một video YouTube.', 'Enter an HTTPS link to a YouTube video.');
@@ -230,6 +234,9 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
   }
   if (provider === 'Instagram' && !instagramLink) {
     invalidMessage = t('Dán liên kết Instagram Reel hoặc bài đăng video.', 'Paste an Instagram Reel or video post link.');
+  }
+  if (provider === 'X (Twitter)' && !twitterLink) {
+    invalidMessage = t('Dán liên kết một bài đăng video công khai trên X.', 'Paste a public X video post link.');
   }
   const expires = ready ? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(status.expiresAt) : '';
 
