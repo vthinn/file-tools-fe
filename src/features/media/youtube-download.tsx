@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
-import { ArrowRight, CircleCheck, Download, Link2, RotateCcw, X } from 'lucide-react';
+import { ArrowRight, CircleCheck, Download, Film, Headphones, Link2, RotateCcw, X } from 'lucide-react';
 import { JobProgress } from '../../components/job-progress';
 import styles from './youtube-download.module.css';
 import { useLanguage } from '../../i18n/client';
@@ -270,7 +270,7 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
 
   return (
     <section className={`workspace-pane ${styles.panel}`}>
-      <form noValidate onSubmit={event => {
+      <form className={styles.sourceForm} noValidate onSubmit={event => {
         event.preventDefault();
         if (!valid) setTouched(true);
         else if (!ready) void submit();
@@ -280,17 +280,10 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
           {sourceLabel ? <span>{sourceLabel}</span>
             : (showProgress || ready) && (videoId ? <span>ID {videoId}</span> : <span>{t('MP4 trực tiếp', 'Direct MP4')}</span>)}
         </div>
-        <label>
-          {t('Định dạng đầu ra', 'Output format')}{' '}
-          <select value={format} disabled={active || busy || ready} onChange={event => { setFormat(event.target.value === 'mp3' ? 'mp3' : 'mp4'); retry.current = null; }}>
-            <option value="mp4">MP4</option><option value="mp3">MP3</option>
-          </select>
-        </label>
-        <div className={styles.row}>
           <div className={styles.field}>
             <Link2 aria-hidden size={19} />
             <input id="youtube-link" type="url" value={url} maxLength={allowDirect ? 4096 : 2048}
-              placeholder={allowDirect ? "https://…/video.mp4" : "https://www.youtube.com/watch?v=…"} disabled={active || busy}
+              placeholder={allowDirect ? t('Dán liên kết video HTTPS', 'Paste an HTTPS video link') : 'https://www.youtube.com/watch?v=…'} disabled={active || busy}
               onBlur={() => setTouched(Boolean(url))} onPaste={() => setTouched(true)}
               aria-invalid={invalid} aria-describedby={invalid ? 'youtube-hint' : undefined}
               onChange={event => {
@@ -305,6 +298,23 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
               {invalidMessage}
             </p>}
           </div>
+        <div className={styles.optionsRow}>
+          <fieldset className={styles.formats} disabled={active || busy || ready}>
+            <legend>{t('Định dạng đầu ra', 'Output format')}</legend>
+            <div className={styles.formatChoices}>
+              {([
+                ['mp4', Film, t('Video và âm thanh', 'Video and audio')],
+                ['mp3', Headphones, t('Chỉ âm thanh', 'Audio only')],
+              ] as const).map(([value, Icon, description]) => (
+                <label className={styles.formatChoice} key={value}>
+                  <input type="radio" name={downloadTarget + '-format'} value={value} checked={format === value}
+                    onChange={() => { setFormat(value); retry.current = null; }} />
+                  <Icon size={19} aria-hidden />
+                  <span><strong>{value.toUpperCase()}</strong><small>{description}</small></span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           {!showProgress && !ready && (
             <button className="action" disabled={!valid || busy}>
               {format === 'mp3' ? t('Lấy âm thanh MP3', 'Get MP3 audio') : t('Lấy video MP4', 'Get MP4 video')} <ArrowRight aria-hidden size={18} />
