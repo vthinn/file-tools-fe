@@ -52,6 +52,7 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
   dailymotion?: boolean;
 }) {
   const { t, locale } = useLanguage();
+  const [format, setFormat] = useState<'mp3' | 'mp4'>('mp4');
   const [url, setUrl] = useState('');
   const [touched, setTouched] = useState(false);
   const progressRef = useRef<HTMLDivElement>(null);
@@ -121,7 +122,7 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
   async function submit() {
     const selected = selection(url);
     if (!selected) return;
-    const { id } = selected;
+    const id = selected.id + ':' + format;
     if (!id || busy || active) return;
     setBusy(true);
     setError('');
@@ -138,9 +139,9 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
         ? await fetch('/api/video?tool=download-link', {
           method: 'POST',
           headers: { 'X-Job-Token': key, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url: selected.link }),
+          body: JSON.stringify({ url: selected.link, format }),
         })
-        : await fetch('/api/video?tool=youtube&videoId=' + selected.videoId, { method: 'POST', headers: { 'X-Job-Token': key } });
+        : await fetch('/api/video?tool=youtube&videoId=' + selected.videoId + '&format=' + format, { method: 'POST', headers: { 'X-Job-Token': key } });
       if ([400, 410, 413, 422].includes(response.status)) retry.current = null;
       const job = await readApiJson<{ expiresAt: number }>(response);
       retry.current = null;
@@ -189,6 +190,8 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
       case 'SOURCE_EXPIRED': return t('Liên kết nguồn đã hết hạn.', 'The source link has expired.');
       case 'DOWNLOAD_LIMIT': return t('Video vượt giới hạn dung lượng hoặc thời gian.', 'The video exceeds the size or time limit.');
       case 'OUTPUT_INVALID': return t('Nguồn không trả về video MP4 hợp lệ.', 'The source did not return a valid MP4 video.');
+      case 'VIDEO_AUDIO_UNSUPPORTED': return t('Video thiếu âm thanh hỗ trợ hoặc dài quá 10 phút.', 'The video has unsupported or missing audio, or exceeds 10 minutes.');
+      case 'VIDEO_AUDIO_OUTPUT': return t('Không tạo được tệp MP3 hợp lệ.', 'Could not produce a valid MP3 file.');
       default: return t('Không tải được MP4 từ nguồn này.', 'Could not fetch MP4 from this source.');
     }
   })();
@@ -198,7 +201,7 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
     failed: direct ? directError : status?.errorCode === 'YOUTUBE_LIMIT'
       ? t('Video vượt giới hạn dung lượng hoặc thời gian xử lý.', 'The video exceeds the size or processing time limit.')
       : t('Không tải được video này từ YouTube.', 'Could not download this video from YouTube.'),
-    ready: t('MP4 đã sẵn sàng.', 'MP4 is ready.'),
+    ready: t(`${format.toUpperCase()} đã sẵn sàng.`, `${format.toUpperCase()} is ready.`),
   };
   const stage = status?.state === 'running' ? status.stage : undefined;
   const label = stage === 'resolve' ? t('Đang kiểm tra liên kết…', 'Checking link…')
@@ -209,6 +212,10 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
   const received = stage === 'download' && status?.downloadedBytes
     ? new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(status.downloadedBytes / 1_000_000)
     : undefined;
+  const transfer = stage === 'download' && status?.speedBytesPerSecond ? [
+    `${(status.speedBytesPerSecond / 1_000_000).toFixed(2)} MB/s`,
+    status.remainingSeconds === undefined ? '' : t(`còn khoảng ${status.remainingSeconds}s`, `about ${status.remainingSeconds}s left`),
+  ].filter(Boolean).join(' · ') : '';
   const measurement = typeof percent === 'number'
     ? `${status?.estimated ? t('khoảng ', 'about ') : ''}${percent}%`
     : received ? t(`Đã tải ${received} MB`, `${received} MB downloaded`) : '';
@@ -273,6 +280,12 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
           {sourceLabel ? <span>{sourceLabel}</span>
             : (showProgress || ready) && (videoId ? <span>ID {videoId}</span> : <span>{t('MP4 trực tiếp', 'Direct MP4')}</span>)}
         </div>
+        <label>
+          {t('Định dạng đầu ra', 'Output format')}{' '}
+          <select value={format} disabled={active || busy || ready} onChange={event => { setFormat(event.target.value === 'mp3' ? 'mp3' : 'mp4'); retry.current = null; }}>
+            <option value="mp4">MP4</option><option value="mp3">MP3</option>
+          </select>
+        </label>
         <div className={styles.row}>
           <div className={styles.field}>
             <Link2 aria-hidden size={19} />
@@ -294,7 +307,7 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
           </div>
           {!showProgress && !ready && (
             <button className="action" disabled={!valid || busy}>
-              {t('Lấy video MP4', 'Get MP4 video')} <ArrowRight aria-hidden size={18} />
+              {format === 'mp3' ? t('Lấy âm thanh MP3', 'Get MP3 audio') : t('Lấy video MP4', 'Get MP4 video')} <ArrowRight aria-hidden size={18} />
             </button>
           )}
         </div>
@@ -303,7 +316,7 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
       {showProgress && (
         <div ref={progressRef} tabIndex={-1} className={styles.bottom}>
           <JobProgress label={label} accessibleLabel={direct ? t('Tiến trình tải video', 'Video download progress') : t('Tiến trình tải YouTube', 'YouTube download progress')}
-            percent={percent} measurement={measurement || undefined} phase={stage}
+            percent={percent} measurement={[measurement, transfer].filter(Boolean).join(' · ') || undefined} phase={stage}
             action={active && <button type="button" className="action secondary" disabled={busy} onClick={cancel}>
               <X size={16} aria-hidden />{busy ? t('Đang hủy…', 'Cancelling…') : t('Hủy', 'Cancel')}
             </button>} />
@@ -325,7 +338,7 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
             setError('');
           }}>
             <input type="hidden" name="token" value={token} />
-            <button ref={downloadRef} className="action"><Download aria-hidden size={18} />{t('Tải MP4', 'Download MP4')}</button>
+            <button ref={downloadRef} className="action"><Download aria-hidden size={18} />{t(`Tải ${format.toUpperCase()}`, `Download ${format.toUpperCase()}`)}</button>
           </form>
           <button type="button" className="action secondary" onClick={submit} disabled={busy}>
             <RotateCcw aria-hidden size={16} />{t('Lấy lại', 'Fetch again')}
