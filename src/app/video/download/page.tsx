@@ -4,7 +4,7 @@ import styles from '../../../features/media/youtube-download.module.css';
 import { backendRequest } from '../../../features/job-runtime/backend';
 import YoutubeDownload from '../../../features/media/youtube-download';
 
-const tool = { href: '/video/download', title: 'Tải video từ liên kết', description: 'Dùng link YouTube hoặc link MP4 trực tiếp từ nguồn đã được bật.' };
+const tool = { href: '/video/download', title: 'Tải video từ liên kết', description: 'Dán link YouTube, Facebook, TikTok hoặc MP4 trực tiếp từ nguồn đã bật.' };
 export const generateMetadata = () => toolMetadata(tool);
 
 export default async function DownloadVideoPage() {
