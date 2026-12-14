@@ -106,7 +106,7 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
 
   function selection(text: string) {
     const id = youtubeId(text);
-    if (id) return { id, videoId: id };
+    if (id) return { id: id + ':' + format, videoId: id };
     const provider = allowDirect ? linkProvider(text) : null;
     const facebookLink = provider === 'Facebook' ? facebookVideoLink(text.trim()) : null;
     const supported = !provider || (facebookLink && facebook[facebookLink.kind]) ||
@@ -116,14 +116,13 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
       (provider === 'Vimeo' && vimeo && vimeoVideoLink(text.trim())) ||
       (provider === 'Dailymotion' && dailymotion && dailymotionVideoLink(text.trim()));
     const link = allowDirect && supported ? directLink(text) : null;
-    return link ? { id: link, link } : null;
+    return link ? { id: link + ':' + format, link } : null;
   }
 
   async function submit() {
     const selected = selection(url);
-    if (!selected) return;
-    const id = selected.id + ':' + format;
-    if (!id || busy || active) return;
+    if (!selected || busy || active) return;
+    const { id } = selected;
     setBusy(true);
     setError('');
     setStatus(null);
@@ -182,7 +181,7 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
   }
 
   const direct = allowDirect && !youtubeId(url);
-  const directError = (() => {
+  const jobError = (() => {
     switch (status?.errorCode) {
       case 'SOURCE_BLOCKED': return t('Nguồn video chưa được hỗ trợ.', 'This video source is unsupported.');
       case 'ACCESS_REQUIRED': return t('Video này chưa có nguồn MP4 được cấp quyền.', 'This video has no approved MP4 source.');
@@ -190,17 +189,19 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
       case 'SOURCE_EXPIRED': return t('Liên kết nguồn đã hết hạn.', 'The source link has expired.');
       case 'DOWNLOAD_LIMIT': return t('Video vượt giới hạn dung lượng hoặc thời gian.', 'The video exceeds the size or time limit.');
       case 'OUTPUT_INVALID': return t('Nguồn không trả về video MP4 hợp lệ.', 'The source did not return a valid MP4 video.');
-      case 'VIDEO_AUDIO_UNSUPPORTED': return t('Video thiếu âm thanh hỗ trợ hoặc dài quá 10 phút.', 'The video has unsupported or missing audio, or exceeds 10 minutes.');
+      case 'VIDEO_AUDIO_MISSING': return t('Video nguồn không có tiếng.', 'The source video has no audio.');
+      case 'VIDEO_AUDIO_UNSUPPORTED': return t('Video cần có âm thanh mono hoặc stereo và dài tối đa 10 phút.', 'The video needs mono or stereo audio and must be at most 10 minutes long.');
       case 'VIDEO_AUDIO_OUTPUT': return t('Không tạo được tệp MP3 hợp lệ.', 'Could not produce a valid MP3 file.');
-      default: return t('Không tải được MP4 từ nguồn này.', 'Could not fetch MP4 from this source.');
+      case 'VIDEO_LIMITS': return t('Video cần dài tối đa 10 phút, tối đa 1080p và 60 FPS.', 'The video must be at most 10 minutes long, at 1080p and 60 FPS or lower.');
+      case 'YOUTUBE_LIMIT': return t('Video vượt giới hạn dung lượng hoặc thời gian xử lý.', 'The video exceeds the size or processing time limit.');
+      default: return direct ? t('Không tải được video từ nguồn này.', 'Could not download video from this source.')
+        : t('Không tải được video này từ YouTube.', 'Could not download this video from YouTube.');
     }
   })();
   const labels = {
     queued: t('Đang chờ xử lý…', 'Queued…'), running: t('Đang tải video…', 'Downloading video…'),
     cancelled: t('Đã hủy.', 'Cancelled.'), expired: t('Tệp đã hết hạn.', 'The file has expired.'),
-    failed: direct ? directError : status?.errorCode === 'YOUTUBE_LIMIT'
-      ? t('Video vượt giới hạn dung lượng hoặc thời gian xử lý.', 'The video exceeds the size or processing time limit.')
-      : t('Không tải được video này từ YouTube.', 'Could not download this video from YouTube.'),
+    failed: jobError,
     ready: t(`${format.toUpperCase()} đã sẵn sàng.`, `${format.toUpperCase()} is ready.`),
   };
   const stage = status?.state === 'running' ? status.stage : undefined;
