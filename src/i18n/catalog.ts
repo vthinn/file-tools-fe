@@ -37,7 +37,7 @@ export const englishTools: Record<string, readonly [string, string]> = {
   '/video/mute': ['Mute video', 'Remove audio tracks from an MP4 clip.'],
   '/video/merge': ['Merge videos', 'Join MP4 clips in the order you choose.'],
   '/video/convert-mp4': ['Convert to MP4', 'Convert MOV, AVI, MKV and WebM to MP4.'],
-  '/video/download': ['Download video from a link', 'Paste a YouTube, Facebook, TikTok, Instagram, X (Twitter), Vimeo or direct MP4 link from an enabled source.'],
+  '/video/download': ['Download video from a link', 'Paste a YouTube, Facebook, TikTok, Instagram, X (Twitter), Vimeo, Dailymotion or direct MP4 link from an enabled source.'],
   '/video/youtube': ['Download YouTube video', 'Paste a YouTube link to download the video as MP4.'],
   '/video/compress': ['Compress video', 'Choose between preserving quality and a smaller file.'],
 };

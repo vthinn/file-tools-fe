@@ -7,7 +7,7 @@ import styles from './youtube-download.module.css';
 import { useLanguage } from '../../i18n/client';
 import { captureIssue, readApiJson, translateIssue, type Issue } from '../../i18n/api-errors';
 import { ensureJobSession } from '../job-runtime/session-client';
-import { facebookVideoLink, instagramVideoLink, isFacebookVideoHost, isInstagramVideoHost, isTikTokVideoHost, isTwitterVideoHost, isVimeoVideoHost, tiktokVideoLink, twitterVideoLink, vimeoVideoLink, type FacebookLinkKind, type VideoStatus } from './contract';
+import { dailymotionVideoLink, isDailymotionVideoHost, facebookVideoLink, instagramVideoLink, isFacebookVideoHost, isInstagramVideoHost, isTikTokVideoHost, isTwitterVideoHost, isVimeoVideoHost, tiktokVideoLink, twitterVideoLink, vimeoVideoLink, type FacebookLinkKind, type VideoStatus } from './contract';
 
 function youtubeId(text: string) {
   try {
@@ -30,6 +30,7 @@ function linkProvider(text: string) {
     if (isInstagramVideoHost(url.hostname)) return 'Instagram';
     if (isTwitterVideoHost(url.hostname)) return 'X (Twitter)';
     if (isVimeoVideoHost(url.hostname)) return 'Vimeo';
+    if (isDailymotionVideoHost(url.hostname)) return 'Dailymotion';
   } catch { return null; }
   return null;
 }
@@ -41,13 +42,14 @@ function directLink(text: string) {
   } catch { return null; }
 }
 
-export default function YoutubeDownload({ allowDirect = false, facebook = {}, tiktok = false, instagram = false, twitter = false, vimeo = false }: {
+export default function YoutubeDownload({ allowDirect = false, facebook = {}, tiktok = false, instagram = false, twitter = false, vimeo = false, dailymotion = false }: {
   allowDirect?: boolean;
   facebook?: Partial<Record<FacebookLinkKind, boolean>>;
   tiktok?: boolean;
   instagram?: boolean;
   twitter?: boolean;
   vimeo?: boolean;
+  dailymotion?: boolean;
 }) {
   const { t, locale } = useLanguage();
   const [url, setUrl] = useState('');
@@ -110,7 +112,8 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
       (provider === 'TikTok' && tiktok && tiktokVideoLink(text.trim())) ||
       (provider === 'Instagram' && instagram && instagramVideoLink(text.trim())) ||
       (provider === 'X (Twitter)' && twitter && twitterVideoLink(text.trim())) ||
-      (provider === 'Vimeo' && vimeo && vimeoVideoLink(text.trim()));
+      (provider === 'Vimeo' && vimeo && vimeoVideoLink(text.trim())) ||
+      (provider === 'Dailymotion' && dailymotion && dailymotionVideoLink(text.trim()));
     const link = allowDirect && supported ? directLink(text) : null;
     return link ? { id: link, link } : null;
   }
@@ -226,7 +229,7 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
   const twitterLink = provider === 'X (Twitter)' ? twitterVideoLink(url.trim()) : null;
   const vimeoLink = provider === 'Vimeo' ? vimeoVideoLink(url.trim()) : null;
   const sourceLabel = facebookLabel || tiktokLabel || instagramLabel || (twitterLink ? 'X (Twitter)' : '') ||
-    (vimeoLink ? 'Vimeo' : '');
+    (vimeoLink ? 'Vimeo' : '') || (provider === 'Dailymotion' && dailymotionVideoLink(url.trim()) ? 'Dailymotion' : '');
   const invalid = Boolean(provider && !valid) || (touched && Boolean(url) && !valid);
   let invalidMessage = allowDirect ? t('Nhập link HTTPS của video.', 'Enter an HTTPS video link.')
     : t('Nhập link HTTPS của một video YouTube.', 'Enter an HTTPS link to a YouTube video.');
@@ -245,6 +248,9 @@ export default function YoutubeDownload({ allowDirect = false, facebook = {}, ti
   }
   if (provider === 'Vimeo' && !vimeoLink) {
     invalidMessage = t('Dán liên kết của một video Vimeo công khai.', 'Paste a link to one public Vimeo video.');
+  }
+  if (provider === 'Dailymotion' && !dailymotionVideoLink(url.trim())) {
+    invalidMessage = t('Dán liên kết của một video Dailymotion công khai.', 'Paste a link to one public Dailymotion video.');
   }
   const expires = ready ? new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(status.expiresAt) : '';
 
