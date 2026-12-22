@@ -7,7 +7,7 @@ import { useLanguage } from '../i18n/client';
 
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { AlertCircle, Check, Clock3, Download, FileUp, RotateCcw, X } from 'lucide-react';
+import { AlertCircle, Check, Clock3, Download, FileUp, RotateCcw, X, Film } from 'lucide-react';
 
 type DropzoneProps = {
   accept: string;
@@ -19,14 +19,15 @@ type DropzoneProps = {
   multiple?: boolean;
   pasteImages?: boolean;
   replaceLabel?: string;
+  compactFile?: { details: string };
 };
 
-export function ToolDropzone({ accept, hint, inputLabel, files, onFiles, disabled, multiple, pasteImages, replaceLabel = 'Đổi tệp' }: DropzoneProps) {
+export function ToolDropzone({ accept, hint, inputLabel, files, onFiles, disabled, multiple, pasteImages, replaceLabel = 'Đổi tệp', compactFile }: DropzoneProps) {
   const { t, m } = useLanguage();
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   return (
-    <div className="workspace-dropzone" data-dragging={dragging} aria-label={t('Khu vực chọn tệp', 'File picker')}
+    <div className="workspace-dropzone" data-dragging={dragging} data-compact-file={compactFile ? true : undefined} aria-label={t('Khu vực chọn tệp', 'File picker')}
       onDragOver={event => {
         if (!event.dataTransfer.types.includes('Files')) return;
         event.preventDefault();
@@ -52,12 +53,18 @@ export function ToolDropzone({ accept, hint, inputLabel, files, onFiles, disable
           event.currentTarget.value = '';
           if (picked.length) onFiles(picked);
         }} />
-      <span className="workspace-upload-icon"><FileUp size={24} strokeWidth={1.75} aria-hidden /></span>
-      <button className="action" type="button" disabled={disabled} onClick={() => input.current?.click()}>
+      <span className="workspace-upload-icon">
+        {compactFile ? <Film size={21} aria-hidden /> : <FileUp size={24} strokeWidth={1.75} aria-hidden />}
+      </span>
+      {compactFile && <div>
+        <p className="workspace-file-name">{files[0]}</p>
+        <p>{compactFile.details}</p>
+      </div>}
+      <button className={compactFile ? 'action secondary' : 'action'} type="button" disabled={disabled} onClick={() => input.current?.click()}>
         {files.length ? (replaceLabel === 'Đổi tệp' ? t('Đổi tệp', 'Replace file') : m(replaceLabel)) : t('Chọn tệp', 'Choose file')}
       </button>
-      <p>{m(hint)}</p>
-      {!!files.length && <p className="workspace-file-name">{files.join(', ')}</p>}
+      {!compactFile && <p>{m(hint)}</p>}
+      {!compactFile && !!files.length && <p className="workspace-file-name">{files.join(', ')}</p>}
     </div>
   );
 }
@@ -130,15 +137,17 @@ type ToolWorkspaceProps = {
   dropzone: DropzoneProps;
   preview?: ReactNode;
   settings?: ReactNode;
+  hideSettingsHeading?: boolean;
   action: WorkspaceAction | { label: string; disabled?: boolean; submit: true };
   secondaryAction?: WorkspaceAction;
+  actionHint?: ReactNode;
   progress?: WorkspaceProgress;
   result?: WorkspaceResult;
   error?: Issue;
   note?: ReactNode;
 };
 
-export function ToolWorkspace({ dropzone, preview, settings, action, secondaryAction, progress, result, error, note }: ToolWorkspaceProps) {
+export function ToolWorkspace({ dropzone, preview, settings, hideSettingsHeading, action, secondaryAction, actionHint, progress, result, error, note }: ToolWorkspaceProps) {
   const { t, m, locale } = useLanguage();
   const processing = !!progress?.working && !result && !progress.error;
   const label = progress && (typeof progress.label === 'string' ? m(progress.label) : translateIssue(locale, progress.label));
@@ -151,7 +160,7 @@ export function ToolWorkspace({ dropzone, preview, settings, action, secondaryAc
           {preview}
         </section>}
         {settings && <section className="workspace-pane" aria-label={t('Tùy chọn', 'Options')}>
-          <h2>{t('Tùy chọn', 'Options')}</h2>
+          {!hideSettingsHeading && <h2>{t('Tùy chọn', 'Options')}</h2>}
           {settings}
         </section>}
       </div>}
@@ -167,6 +176,7 @@ export function ToolWorkspace({ dropzone, preview, settings, action, secondaryAc
       {error && <p className="workspace-error" role="alert"><AlertCircle size={17} aria-hidden /> {typeof error === 'string' ? m(error) : translateIssue(locale, error)}</p>}
       {result ? <ResultCard {...result} downloadStatus={label} /> : !processing && (
         <div className="workspace-action">
+          {actionHint}
           <button type={'submit' in action ? 'submit' : 'button'} className="action" disabled={action.disabled}
             onClick={'onClick' in action ? action.onClick : undefined}>{m(action.label)}</button>
           {secondaryAction && <button type="button" className="action secondary" disabled={secondaryAction.disabled}

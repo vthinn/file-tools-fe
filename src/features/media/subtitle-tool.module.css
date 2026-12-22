@@ -1,0 +1,227 @@
+.settings {
+  display: grid;
+  gap: .9rem;
+  min-inline-size: 0;
+}
+
+.settings select {
+  min-inline-size: 0;
+  text-overflow: ellipsis;
+}
+
+.settings p {
+  font-size: .875rem;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.expiry {
+  align-self: center;
+  margin-inline-end: auto;
+  color: var(--color-muted);
+  font-size: .875rem;
+}
+
+.expiry time {
+  font-variant-numeric: tabular-nums;
+}
+
+.page {
+  max-inline-size: 55rem;
+  margin-inline: auto;
+}
+
+.page :global(.headline) {
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  letter-spacing: -.035em;
+}
+
+.page :global(.intro) {
+  margin-block-start: .5rem;
+}
+
+.page :global(.workspace-dropzone[data-compact-file]) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  justify-items: stretch;
+  gap: .75rem;
+  min-block-size: 0;
+  padding: .875rem 1rem;
+  text-align: start;
+}
+
+.page :global(.workspace-dropzone[data-compact-file]:not([data-dragging="true"])) {
+  background: var(--color-panel);
+  border: 1px solid var(--color-line);
+}
+
+.page :global(.workspace-dropzone[data-compact-file] .workspace-file-name) {
+  font-size: .95rem;
+}
+
+.page :global(.workspace-pane) {
+  padding: clamp(1rem, 3vw, 1.5rem);
+}
+
+.languages {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 1rem;
+}
+
+.direction {
+  align-self: end;
+  margin-block-end: .875rem;
+  color: var(--color-muted);
+}
+
+.selectField,
+.targetField {
+  min-inline-size: 0;
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.selectField {
+  display: grid;
+  gap: .5rem;
+}
+
+.targetField {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.targetField legend {
+  padding: 0;
+  margin-block-end: .5rem;
+}
+
+.selectControl {
+  position: relative;
+  display: block;
+}
+
+.selectControl select {
+  appearance: none;
+  display: block;
+  inline-size: 100%;
+  min-block-size: 3rem;
+  padding: .625rem 2.5rem .625rem .875rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-panel);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+
+.selectControl svg {
+  position: absolute;
+  inset-inline-end: .875rem;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--color-muted);
+}
+
+.selectControl select:not(:disabled):hover {
+  border-color: var(--color-accent);
+}
+
+.targetChoices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 1px;
+  gap: 3px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-canvas);
+}
+
+.targetChoices label {
+  position: relative;
+  min-inline-size: 0;
+}
+
+.targetChoices input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.targetChoices span {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .35rem;
+  min-block-size: 2.75rem;
+  padding: .25rem .4rem;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-control) - 3px);
+  font-size: 1rem;
+  font-weight: 550;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.targetChoices svg {
+  flex: none;
+  display: none;
+}
+
+.targetChoices input:checked + span {
+  color: var(--color-accent);
+  background: var(--color-panel);
+  border-color: var(--color-accent);
+}
+
+.targetChoices input:checked + span svg {
+  display: block;
+}
+
+.targetChoices input:not(:disabled, :checked):hover + span {
+  background: var(--color-panel);
+}
+
+.targetChoices input:focus-visible + span {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.targetChoices input:disabled {
+  cursor: default;
+}
+
+.targetChoices input:disabled + span,
+.selectControl select:disabled {
+  color: var(--color-muted);
+  background: var(--color-canvas);
+}
+
+@media (max-width: 600px) {
+  .languages {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .direction {
+    display: none;
+  }
+
+  .page :global(.workspace-action > .action:first-of-type) {
+    inline-size: 100%;
+  }
+
+  .page :global(.workspace-dropzone[data-compact-file]) {
+    gap: .625rem;
+    padding-inline: .75rem;
+  }
+}

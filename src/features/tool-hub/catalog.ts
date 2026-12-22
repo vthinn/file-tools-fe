@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
+import { subtitleTool } from '../media/contract';
 import { videoToolNames } from '../media/tool-names';
 import { tools as pdfTools } from '../pdf/tools';
 import {
@@ -45,7 +46,7 @@ export const toolGroups: readonly ToolGroup[] = [
   },
 ];
 
-export type Capability = 'scanXlsx' | 'editablePptx' | 'videoConvert' | 'videoMerge' | 'videoEdits' | 'videoReframe' | 'videoAudioExtract';
+export type Capability = 'scanXlsx' | 'editablePptx' | 'videoConvert' | 'videoMerge' | 'videoEdits' | 'videoReframe' | 'videoAudioExtract' | 'videoSubtitles';
 export type ToolCard = {
   href: string;
   title: string;
@@ -82,6 +83,7 @@ export const catalog: readonly ToolCard[] = [
   { href: '/pdf/to-png', title: 'PDF sang PNG', description: 'Xuất trang thành ảnh PNG hoặc ZIP nếu có nhiều trang.', category: 'image', icon: FileImage, keywords: 'hình ảnh' },
   { href: '/pdf/from-jpg', title: 'JPG sang PDF', description: 'Gom ảnh JPG, sắp xếp trang và chọn khổ giấy.', category: 'image', icon: ImagePlus, keywords: 'jpeg hình ảnh chèn ảnh' },
   { href: '/pdf/from-png', title: 'PNG sang PDF', description: 'Gom ảnh PNG và chọn khổ trang cho tài liệu.', category: 'image', icon: FileUp, keywords: 'hình ảnh chèn ảnh' },
+  { ...subtitleTool, category: 'video', icon: FileVideo, experimental: 'videoSubtitles', keywords: 'phụ đề subtitle captions stt translate dịch' },
   { href: '/video/extract-audio', title: videoToolNames['extract-audio'], description: 'Trích track âm thanh từ MP4 để tải MP3 hoặc WAV.', category: 'video', icon: FileVideo, experimental: 'videoAudioExtract' },
   { href: '/video/reframe', title: videoToolNames.reframe, description: 'Đổi tỷ lệ MP4 và xem trước vùng cắt.', category: 'video', icon: FileVideo, experimental: 'videoReframe' },
   { href: '/video/rotate', title: videoToolNames.rotate, description: 'Xoay clip MP4 bị sai hướng.', category: 'video', icon: FileVideo, experimental: 'videoEdits' },
