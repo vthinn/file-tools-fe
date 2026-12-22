@@ -229,3 +229,47 @@ export function dailymotionVideoLink(value: string): { kind: 'video'; key: strin
 }
 
 export type SocialVideoProvider = 'facebook' | 'tiktok' | 'instagram' | 'twitter' | 'vimeo' | 'dailymotion';
+
+export const subtitleTool = {
+  href: '/video/subtitles',
+  title: 'Tạo và dịch phụ đề',
+  description: 'Tạo phụ đề hoặc dịch phụ đề có sẵn và in vào video MP4.',
+} as const;
+
+export type SubtitleTargetLanguage = 'vi' | 'en';
+
+export type SubtitleTrack = {
+  id: number;
+  title?: string;
+  language?: string;
+  default?: boolean;
+};
+
+export type SubtitleInput = { kind: 'source_language' } | {
+  kind: 'quality_mode';
+  reason: 'TRANSLATION_DEADLINE';
+  options: ('fast' | 'balanced')[];
+} | {
+  kind: 'tracks';
+  audioTracks?: SubtitleTrack[];
+  subtitleTracks?: SubtitleTrack[];
+};
+
+export type SubtitleStatus = {
+  tool: 'subtitles';
+  state: VideoStatus['state'] | 'needs_input' | 'stopped';
+  revision: number;
+  expiresAt: number;
+  input?: SubtitleInput;
+  stage?: 'probe' | 'extract' | 'transcribe' | 'detect_language' | 'placement' | 'translate' | 'layout' | 'render' | 'verify';
+  progress?: number;
+  sourceLanguage?: string;
+  targetLanguage?: SubtitleTargetLanguage;
+  noticeCode?: string;
+  translationWarnings?: string[];
+  translationQuality?: string;
+  reasonCode?: string;
+  errorCode?: string;
+  errorParams?: Record<string, unknown>;
+  result?: { outputBytes: number };
+};

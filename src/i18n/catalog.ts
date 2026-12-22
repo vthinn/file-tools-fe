@@ -31,6 +31,7 @@ export const englishTools: Record<string, readonly [string, string]> = {
   '/pdf/to-png': ['PDF to PNG', 'Export PNG images or a ZIP for multiple pages.'],
   '/pdf/from-jpg': ['JPG to PDF', 'Arrange JPG images and choose a PDF page size.'],
   '/pdf/from-png': ['PNG to PDF', 'Arrange PNG images and choose a PDF page size.'],
+  '/video/subtitles': ['Create and translate subtitles', 'Create subtitles or translate an existing track and burn them into an MP4.'],
   '/video/extract-audio': ['Extract audio', 'Download an audio track as MP3 or WAV.'],
   '/video/reframe': ['Reframe video', 'Choose an aspect ratio and preview the crop.'],
   '/video/rotate': ['Rotate video', 'Correct the orientation of an MP4 clip.'],
