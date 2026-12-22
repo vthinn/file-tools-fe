@@ -24,6 +24,7 @@ const stages = {
 } as const;
 
 const outcome = {
+  JOB_INACCESSIBLE: ['Không còn quyền truy cập job này. Hãy bắt đầu lại.', 'This job is no longer accessible. Start over.'],
   TRANSLATION_DEADLINE: ['Không còn đủ thời gian để dịch và xuất video trước khi job hết hạn.', 'There is not enough time to translate and export this video before the job expires.'],
   ALREADY_TARGET: ['Phụ đề gốc đã cùng ngôn ngữ đích.', 'The source subtitles are already in the target language.'],
   UNSUPPORTED_PAIR: ['Chưa hỗ trợ cặp ngôn ngữ này.', 'This language pair is unsupported.'],
@@ -139,6 +140,17 @@ export default function SubtitleTool() {
         const response = await fetch('/api/video', {
           headers: { 'X-Job-Token': key }, cache: 'no-store', signal: controller.signal,
         });
+        if ([401, 403, 404, 410].includes(response.status)) {
+          again = false;
+          if (controller.signal.aborted || key !== token.current) return;
+          setDisconnected(false);
+          setIssue('');
+          setStatus(current => current && active(current) ? {
+            tool: 'subtitles', revision: current.revision, expiresAt: current.expiresAt,
+            state: response.status === 410 ? 'expired' : 'failed', errorCode: 'JOB_INACCESSIBLE',
+          } : current);
+          return;
+        }
         const next = await readApiJson<SubtitleStatus>(response);
         if (controller.signal.aborted || key !== token.current) return;
         setStatus(current => {
@@ -252,6 +264,7 @@ export default function SubtitleTool() {
     void act('cancel', async () => {
       const response = await fetch('/api/video', { method: 'DELETE', headers: { 'X-Job-Token': token.current } });
       if (!response.ok) await readApiJson(response);
+      setDisconnected(false);
       setStatus(current => current ? { ...current, state: 'cancelled' } : current);
     }, t('Không thể hủy job. Hãy thử lại.', 'Could not cancel the job. Try again.'));
   }

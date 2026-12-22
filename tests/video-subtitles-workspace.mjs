@@ -203,3 +203,41 @@ test('Downloads a rendered file through the real MediaKit API', {
     await browser.close();
   }
 });
+
+for (const code of [404, 503]) {
+  test(code === 404 ? 'Stops polling and unlocks the file when the job is inaccessible'
+    : 'Shows cancellation after a transient polling failure', { skip: !base, timeout: 20_000 }, async () => {
+    const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+    try {
+      const page = await browser.newPage();
+      page.setDefaultTimeout(4000);
+      await page.clock.install();
+      await page.context().addCookies([{ name: 'mediakit_locale', value: 'en', url: base }]);
+      await page.route('**/api/session', route => route.fulfill({ json: {} }));
+      let reads = 0;
+      await page.route('**/api/video*', route => {
+        const method = route.request().method();
+        if (method === 'POST') return route.fulfill({ status: 202, json: { expiresAt: Date.now() + 60_000 } });
+        if (method === 'DELETE') return route.fulfill({ status: 202, json: { state: 'cancelled' } });
+        reads++;
+        return route.fulfill({ status: code, json: {} });
+      });
+      await page.goto(base + '/video/subtitles');
+      await page.locator('input[type=file]').setInputFiles({ name: 'test.mp4', mimeType: 'video/mp4', buffer: Buffer.from('fixture') });
+      await page.getByRole('button', { name: 'Create subtitles', exact: true }).click();
+      if (code === 503) {
+        await page.getByText(/Lost the status connection/).waitFor();
+        await page.getByRole('button', { name: 'Cancel job' }).click();
+        await page.getByText('Job cancelled.').waitFor();
+      } else {
+        await page.getByText('This job is no longer accessible. Start over.').waitFor();
+      }
+      await page.clock.fastForward(3000);
+      assert.equal(reads, 1);
+      assert.equal(await page.locator('input[type=file]').isEnabled(), true);
+      assert.equal(await page.getByText(/Lost the status connection/).count(), 0);
+    } finally {
+      await browser.close();
+    }
+  });
+}
