@@ -124,6 +124,9 @@ export default function OcrTool() {
       summary: [
         status.textPages?.length ? t(`Giữ lớp chữ gốc ở trang ${status.textPages.join(', ')}.`, `Kept original text on pages ${status.textPages.join(', ')}.`) : '',
         status.emptyPages?.length ? t(`Chưa nhận dạng được chữ ở trang ${status.emptyPages.join(', ')}.`, `Could not recognize text on pages ${status.emptyPages.join(', ')}.`) : '',
+        status.ocrPages?.length ? t(`Đã OCR trang ${status.ocrPages.join(', ')}.`, `OCR was used on pages ${status.ocrPages.join(', ')}.`) : '',
+        status.deferredPages?.length ? t(`Giữ bản gốc ở trang hỗn hợp ${status.deferredPages.join(', ')}.`, `Kept the original mixed-content pages ${status.deferredPages.join(', ')}.`) : '',
+        status.reviewPages?.length ? t(`Cần đối chiếu bản gốc ở trang ${status.reviewPages.join(', ')}.`, `Compare pages ${status.reviewPages.join(', ')} with the original.`) : '',
       ].filter(Boolean).join(' '),
       downloadLabel: m("Tải TXT"), onDownload: () => void download('txt'),
       nextAction: pdf ? { label: m("Tải PDF tìm kiếm"), onClick: () => void download('pdf') } : undefined,
