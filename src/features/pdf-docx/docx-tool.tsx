@@ -91,6 +91,8 @@ export default function DocxTool() {
       t(`${status.pages} trang nguồn.`, `${status.pages} source pages.`),
       status.scanPages?.length ? t(`Đã OCR trang ${status.scanPages.join(', ')}. Hãy đối chiếu với bản gốc.`, `OCR was used on pages ${status.scanPages.join(', ')}. Compare the result with the original.`) : '',
       status.emptyPages?.length ? t(`Chưa đọc được chữ ở trang ${status.emptyPages.join(', ')}.`, `Could not read text on pages ${status.emptyPages.join(', ')}.`) : '',
+      status.fallbackPages?.length ? t(`Giữ nội dung phức tạp bằng ảnh ở trang ${status.fallbackPages.join(', ')}.`, `Preserved complex content as images on pages ${status.fallbackPages.join(', ')}.`) : '',
+      status.reviewPages?.length ? t(`Cần đối chiếu bản gốc ở trang ${status.reviewPages.join(', ')}.`, `Compare pages ${status.reviewPages.join(', ')} with the original.`) : '',
     ].filter(Boolean).join(' ') : undefined}
     note={m("PDF được gửi lên máy chủ. Tối đa 30 MB và 15 trang. Hỗ trợ tốt nhất PDF một cột và bảng có đường kẻ. Trang scan xuất chữ OCR.")}
   />;
