@@ -26,3 +26,12 @@ export async function scanXlsxEnabled() {
     return false;
   }
 }
+
+export async function smartXlsxEnabled() {
+  try {
+    const response = await backendRequest('/api/capabilities');
+    return response.ok && (await response.json()).xlsxSmart === true;
+  } catch {
+    return false;
+  }
+}

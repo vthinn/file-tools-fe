@@ -13,7 +13,7 @@ export const englishTools: Record<string, readonly [string, string]> = {
   '/pdf/split': ['Split PDF', 'Export selected pages or ranges as a new PDF.'],
   '/word-to-pdf': ['Word to PDF', 'Convert a DOCX document to PDF.'],
   '/pdf/compress': ['Compress PDF', 'Reduce PDF size with two compression modes.'],
-  '/pdf-to-xlsx': ['PDF to Excel', 'Extract ruled tables and keep leading zeros.'],
+  '/pdf-to-xlsx': ['PDF to Excel', 'Extract tables into Excel cells, keep leading zeros and record source pages. See supported table types below.'],
   '/video/trim': ['Trim video', 'Preview the clip and select the segment to keep.'],
   '/ocr': ['Vietnamese OCR', 'Recognize text and download TXT or a searchable PDF.'],
   '/pdf-to-docx': ['PDF to Word', 'Recreate text, images and ruled tables in Word.'],
