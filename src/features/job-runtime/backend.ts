@@ -35,3 +35,14 @@ export async function smartXlsxEnabled() {
     return false;
   }
 }
+
+export async function structuredXlsxEnabled() {
+  try {
+    const response = await backendRequest('/api/capabilities');
+    if (!response.ok) return false;
+    const capabilities = await response.json();
+    return capabilities.xlsxSmart === true && capabilities.xlsxStructure === true;
+  } catch {
+    return false;
+  }
+}

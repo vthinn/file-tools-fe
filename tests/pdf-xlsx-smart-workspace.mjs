@@ -19,6 +19,7 @@ test('Excel downloads preserve every value and cell position in ruled, borderles
       await page.context().addCookies([{ name: 'mediakit_locale', value: locale,
         url: process.env.TEST_BASE_URL ?? 'http://localhost:3000' }]);
       await page.goto((process.env.TEST_BASE_URL ?? 'http://localhost:3000') + (scan ? '/pdf-scan-to-xlsx' : '/pdf-to-xlsx'));
+      await page.waitForFunction(() => document.querySelector('input[type=file]')?.disabled === false);
       await page.locator('input[type=file]').setInputFiles(join(root, source + '.pdf'));
       if (scan) await page.getByRole('region', { name: 'Tùy chọn' }).getByLabel('Ngôn ngữ').selectOption('vie+eng');
       const upload = page.waitForResponse(response => response.request().method() === 'POST' &&

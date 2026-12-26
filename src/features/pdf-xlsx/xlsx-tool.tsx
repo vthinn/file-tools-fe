@@ -18,7 +18,7 @@ const labels = {
   failed: 'Không thể chuyển đổi.', expired: 'Tệp đã hết hạn.',
 };
 
-export default function XlsxTool({ scan = false, smartEnabled = false }: { scan?: boolean; smartEnabled?: boolean }) {
+export default function XlsxTool({ scan = false, smartEnabled = false, structuredEnabled = false }: { scan?: boolean; smartEnabled?: boolean; structuredEnabled?: boolean }) {
   const { m, t } = useLanguage();
   const [language, setLanguage] = useState<OcrLanguage>('vie');
   const [pages, setPages] = useState('');
@@ -105,9 +105,15 @@ export default function XlsxTool({ scan = false, smartEnabled = false }: { scan?
     action={m("Tạo Excel")} submit={submit} downloadLabel={m("Tải XLSX")} download={download}
     summary={ready ? t(`${status.tables ?? 0} bảng`, `${status.tables ?? 0} tables`) +
       (status.borderlessTables ? t(` · ${status.borderlessTables} bảng không viền`, ` · ${status.borderlessTables} borderless tables`) : '') +
+      (status.mergedCells ? t(` · ${status.mergedCells} vùng ô gộp`, ` · ${status.mergedCells} merged ranges`) : '') +
+      (status.multilineCells ? t(` · ${status.multilineCells} ô nhiều dòng`, ` · ${status.multilineCells} multiline cells`) : '') +
       (status.skipped ? t(` · Bỏ qua ${status.skipped} vùng trống hoặc phức tạp`, ` · Skipped ${status.skipped} empty or complex regions`) : '') +
       (status.review ? t(` · ${status.review} ô trong sheet Cần rà soát`, ` · ${status.review} cells in the Needs review sheet`) : '') : undefined}
-    note={scan
+    note={structuredEnabled
+      ? scan
+        ? t('PDF được gửi lên máy chủ. Tối đa 6 trang và 120 ô mỗi lượt. Hỗ trợ bảng scan có lưới rõ, ô gộp hình chữ nhật, nội dung nhiều dòng và tiêu đề nhiều cấp. Giá trị giữ dạng văn bản; hãy đối chiếu các ô cần rà soát với bản gốc.', 'PDF files are uploaded to the server. Up to 6 pages and 120 cells per job. Supports scan tables with clear grids, rectangular merged cells, multiline content and multi-level headers. Values remain text; compare cells marked for review with the original.')
+        : t('PDF được gửi lên máy chủ. Tối đa 30 trang mỗi lượt. Hỗ trợ bảng có lớp chữ và đường kẻ rõ với ô gộp hình chữ nhật, nội dung nhiều dòng và tiêu đề nhiều cấp. Bảng không viền cần căn hàng/cột rõ, mỗi ô một dòng. Mỗi bảng nằm trên một sheet, giá trị giữ dạng văn bản. Bảng scan dùng công cụ OCR riêng.', 'PDF files are uploaded to the server. Up to 30 pages per job. Supports native-text tables with clear ruling, rectangular merged cells, multiline content and multi-level headers. Borderless tables require clear row and column alignment and one line per cell. Each table has its own sheet and values remain text. Use the separate OCR tool for scans.')
+      : scan
       ? m("PDF được gửi lên máy chủ. Tối đa 6 trang và 120 ô mỗi lượt. Hỗ trợ bảng có lưới rõ, mỗi ô một dòng.")
       : smartEnabled
         ? t('PDF được gửi lên máy chủ. Tối đa 30 trang mỗi lượt. Hỗ trợ bảng có lớp chữ, có đường kẻ hoặc căn hàng/cột rõ. Mỗi bảng nằm trên một sheet, giá trị giữ dạng văn bản. Bảng scan dùng công cụ OCR riêng; ô gộp phức tạp chưa được hỗ trợ.', 'PDF files are uploaded to the server. Up to 30 pages per job. Supports native-text tables with ruling or clear row and column alignment. Each table has its own sheet and values remain text. Use the separate OCR tool for scans; complex merged cells are not supported yet.')
