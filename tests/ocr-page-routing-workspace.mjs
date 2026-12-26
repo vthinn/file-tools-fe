@@ -11,7 +11,7 @@ test('page OCR results explain routed and deferred pages and download the actual
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(60_000);
-    for (const [name, summary] of [['scan_clear.pdf', 'Đã OCR trang 1.'], ['mixed_region.pdf', 'Giữ bản gốc ở trang hỗn hợp 1.']]) {
+    for (const [name, summary] of [['scan_clear.pdf', 'Đã OCR trang 1.'], ['mixed_region.pdf', process.env.TEST_G3_ENABLED === '1' ? 'Đã hợp nhất chữ OCR theo vùng ở trang 1.' : 'Giữ bản gốc ở trang hỗn hợp 1.']]) {
       await page.goto((process.env.TEST_BASE_URL ?? 'http://localhost:3000') + '/ocr');
       await page.locator('input[type=file]').setInputFiles(join(process.env.TEST_G2_FIXTURES, name));
       await page.getByRole('button', { name: 'Nhận dạng', exact: true }).click();

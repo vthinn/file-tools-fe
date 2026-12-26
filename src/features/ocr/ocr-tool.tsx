@@ -125,6 +125,7 @@ export default function OcrTool() {
         status.textPages?.length ? t(`Giữ lớp chữ gốc ở trang ${status.textPages.join(', ')}.`, `Kept original text on pages ${status.textPages.join(', ')}.`) : '',
         status.emptyPages?.length ? t(`Chưa nhận dạng được chữ ở trang ${status.emptyPages.join(', ')}.`, `Could not recognize text on pages ${status.emptyPages.join(', ')}.`) : '',
         status.ocrPages?.length ? t(`Đã OCR trang ${status.ocrPages.join(', ')}.`, `OCR was used on pages ${status.ocrPages.join(', ')}.`) : '',
+        status.regionPages?.length ? t(`Đã hợp nhất chữ OCR theo vùng ở trang ${status.regionPages.join(', ')}.`, `Merged region OCR text on pages ${status.regionPages.join(', ')}.`) : '',
         status.deferredPages?.length ? t(`Giữ bản gốc ở trang hỗn hợp ${status.deferredPages.join(', ')}.`, `Kept the original mixed-content pages ${status.deferredPages.join(', ')}.`) : '',
         status.reviewPages?.length ? t(`Cần đối chiếu bản gốc ở trang ${status.reviewPages.join(', ')}.`, `Compare pages ${status.reviewPages.join(', ')} with the original.`) : '',
       ].filter(Boolean).join(' '),
