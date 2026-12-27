@@ -50,3 +50,22 @@ Review tổng hợp độc lập mở 11 tệp tải trình duyệt cuối, sử
 python3 tests/pdf-xlsx-data-expected.py /tmp/mediakit-g5c-artifacts
 CHROME_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' TEST_BASE_URL=http://localhost:3102 TEST_G5C_FIXTURES=/tmp/mediakit-g5c-artifacts node --test tests/pdf-xlsx-data-workspace.mjs
 ```
+
+## Cập nhật G6 · 26/12/2026
+
+FE đồng bộ riêng contract PPTX `smart-v1` và các số đếm `editableSlides`, `fallbackPages`, `fallbackRegions`, `editableTables`, `editableShapes`. Capability `pptxSmart` yêu cầu cả `EDITABLE_PPTX_ENABLED` và `PPTX_SMART_ENABLED`; chỉ quảng bá tái dựng thông minh khi đủ hai cờ. Giữ chế độ ảnh mặc định, chế độ chỉnh sửa hiện có và ba khổ slide 16:9, 4:3, 3:4. Không thêm chế độ, lựa chọn hoặc bước duyệt bắt buộc. Summary Việt/Anh cho biết đối tượng sửa được và nội dung giữ bằng ảnh; mô tả không hứa OCR hoặc chỉnh sửa mọi vùng. Sửa mô tả tiếng Anh của công cụ để đúng cả hai chế độ và bổ sung hai nhãn khổ ngang tiếng Anh.
+
+Typecheck và production build đạt. Chrome thật với FE production `localhost:3103`, API `3203`, Redis và hai worker tách biệt đã kiểm tra **21 trường hợp**: ba nguồn có đáp án được viết từ dữ liệu dựng PDF (đối tượng/văn bản hai cột/hình đơn giản, bảng gộp nhiều dòng, tài liệu hỗn hợp năm trang) × ba khổ slide × hai chế độ, cộng ba trường hợp tiếng Anh. Test đối chiếu toàn bộ chữ và thứ tự, giá trị mọi ô bảng, vùng gộp, số ảnh/hình, màu chữ nguồn, giới hạn tọa độ đối tượng, kích thước slide và metadata kết quả. Chế độ ảnh mỗi trang đúng một ảnh, không có textbox/bảng/hình chỉnh sửa hoặc metadata smart. Mẫu hỗn hợp smart có năm slide: hai slide có đối tượng sửa được, ba trang giữ bằng ảnh, một vùng giữ bằng ảnh; không lặp chữ scan lên ảnh nguồn. Các đáp án được tạo từ `expected.json` của bộ dựng nguồn, không đọc kết quả converter để tạo kỳ vọng.
+
+Bốn tổ hợp cờ editable/smart được kiểm tra qua giao diện, capability và tám request thật: sáu request được nhận có marker Redis được đối chiếu, hai request editable khi tắt công cụ trả 404. Chế độ ảnh vẫn nhận job ở cả bốn cấu hình và không lưu marker smart; chỉ editable khi cả hai cờ bật lưu `smart-v1`. Kiểm tra bổ sung trên worker cuối: job smart hoàn thành vẫn tải byte-identical sau khi tắt cờ smart; job native mới đi đường editable cũ và thành công không có metadata smart; scan theo đường cũ bị từ chối và không tải được tệp dở. Cờ chỉ ảnh hưởng job mới. Source đang chạy được đối chiếu với checkout, `smart.py` SHA-256 cuối `fb575a575cdb98329e0f2b1932e33f974f8f2ec7466a16d0ced21a3de30470a1`.
+
+Đã quan sát giao diện kết quả desktop Việt/Anh và viewport 768/390 px, không tràn ngang, thao tác tải và làm lại vẫn dùng workspace hiện có. Mẫu tổng hợp không thay thế nghiệm thu tài liệu người dùng thực hoặc thử tải VPS; chưa kiểm chứng Microsoft PowerPoint desktop. Bằng chứng cuối tại `/tmp/mediakit-g6-downloads`; các lần trước sửa vị trí/paint được giữ riêng, không dùng làm bằng chứng cuối. Báo cáo chuẩn và kiểm chứng Office/Impress độc lập của bước tổng hợp ở backend `docs/benchmarks/pdf-quality-g6.md`. `next-env.d.ts` đã khôi phục đúng từng byte từ bản có sẵn đầu nhiệm vụ, tiếp tục nằm ngoài commit. Cờ mới mặc định tắt; chưa tăng giới hạn hoặc triển khai G7.
+
+Review tổng hợp độc lập đã mở–sửa–lưu 21 tệp tải cuối qua LibreOffice Impress 7.4.7: tiêu đề ở 11 tệp, ô bảng ở 3 tệp và màu/độ dày vector ở 4 tệp vẫn sửa được sau mở lại. Chữ, giá trị ô/vùng gộp, số ảnh, số slide và khổ slide được giữ. Render đủ 53 trang PDF; 52 anchor vị trí đạt sai lệch ngang tối đa 0,113 pt và dọc 0,689 pt. Bằng chứng `/tmp/mediakit-g6-office/final/{rendered,roundtrip,render-metrics.json}`. Đây là kiểm chứng LibreOffice, chưa phải Microsoft PowerPoint desktop.
+
+Để dựng lại đáp án trình duyệt từ fixture nguồn và chạy kiểm tra:
+
+```sh
+python3 tests/pdf-pptx-smart-expected.py /tmp/mediakit-g6-artifacts
+CHROME_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' TEST_BASE_URL=http://localhost:3103 TEST_G6_FIXTURES=/tmp/mediakit-g6-artifacts node --test tests/pdf-pptx-smart-workspace.mjs
+```

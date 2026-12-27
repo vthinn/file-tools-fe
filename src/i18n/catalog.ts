@@ -22,7 +22,7 @@ export const englishTools: Record<string, readonly [string, string]> = {
   '/pdf/watermark': ['Watermark PDF', 'Add text or an image and adjust opacity and rotation.'],
   '/pdf/page-numbers': ['Number PDF pages', 'Choose a range and page numbering format.'],
   '/pdf/unlock': ['Unlock PDF', 'Remove protection using the current password.'],
-  '/pdf-to-pptx': ['PDF to PowerPoint', 'Preserve the layout using one image per slide.'],
+  '/pdf-to-pptx': ['PDF to PowerPoint', 'Convert each PDF page into a slide using your chosen mode and size.'],
   '/pdf-to-pptx?mode=editable': ['PDF to editable slides', 'Create editable text boxes, images and tables.'],
   '/pdf-scan-to-xlsx': ['Scanned PDF to Excel', 'Recognize ruled tables and flag cells for review.'],
   '/pptx-to-pdf': ['PowerPoint to PDF', 'Export visible slides in order.'],

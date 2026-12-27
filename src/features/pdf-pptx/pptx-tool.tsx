@@ -16,8 +16,8 @@ const labels = {
   failed: 'Không thể chuyển đổi.', expired: 'Tệp đã hết hạn.',
 };
 
-export default function PptxTool({ editableEnabled, initialMode = 'image' }: { editableEnabled: boolean; initialMode?: 'image' | 'editable' }) {
-  const { m } = useLanguage();
+export default function PptxTool({ editableEnabled, initialMode = 'image', smartEnabled = false }: { editableEnabled: boolean; initialMode?: 'image' | 'editable'; smartEnabled?: boolean }) {
+  const { m, t } = useLanguage();
   const [mode, setMode] = useState<'image' | 'editable'>(editableEnabled ? initialMode : 'image');
   const [file, setFile] = useState<File>();
   const [layout, setLayout] = useState<PptxLayout>('wide');
@@ -106,9 +106,16 @@ export default function PptxTool({ editableEnabled, initialMode = 'image' }: { e
       </label>
     </div>}
     action={m("Tạo PowerPoint")} submit={submit} downloadLabel={m("Tải PPTX")} download={download}
-    summary={ready ? `${status.slides} slide` : undefined}
+    summary={ready ? t(`${status.slides} slide`, `${status.slides} slides`) +
+      (status.editableSlides ? t(` · ${status.editableSlides} slide có đối tượng chỉnh sửa được`, ` · ${status.editableSlides} slides with editable objects`) : '') +
+      (status.editableTables ? t(` · ${status.editableTables} bảng chỉnh sửa được`, ` · ${status.editableTables} editable tables`) : '') +
+      (status.editableShapes ? t(` · ${status.editableShapes} hình vẽ chỉnh sửa được`, ` · ${status.editableShapes} editable shapes`) : '') +
+      (status.fallbackPages ? t(` · ${status.fallbackPages} trang giữ bằng ảnh`, ` · ${status.fallbackPages} pages preserved as images`) : '') +
+      (status.fallbackRegions ? t(` · ${status.fallbackRegions} vùng giữ bằng ảnh`, ` · ${status.fallbackRegions} regions preserved as images`) : '') : undefined}
     note={mode === 'editable'
-      ? m("PDF được gửi lên máy chủ. Tối đa 30 MB và 15 trang có lớp chữ. Font, hình vẽ và các lớp chồng nhau có thể thay đổi.")
+      ? smartEnabled
+        ? t('PDF được gửi lên máy chủ. Tối đa 30 MB và 15 trang. Chữ, bảng và hình đơn giản đủ tin cậy được dựng thành đối tượng chỉnh sửa được; vùng phức tạp hoặc trang chưa chắc giữ bằng ảnh. Font và bố cục có thể thay đổi; hãy đối chiếu với PDF gốc.', 'PDF files are uploaded to the server. Up to 30 MB and 15 pages. Reliable text, tables and simple shapes become editable objects; complex regions or uncertain pages are preserved as images. Fonts and layout may change; compare with the original PDF.')
+        : m("PDF được gửi lên máy chủ. Tối đa 30 MB và 15 trang có lớp chữ. Font, hình vẽ và các lớp chồng nhau có thể thay đổi.")
       : m("PDF được gửi lên máy chủ. Tối đa 30 MB và 30 trang. Mỗi trang là một ảnh trên slide.")}
   />;
 }

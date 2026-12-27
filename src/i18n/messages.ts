@@ -193,6 +193,8 @@ const englishMessages: Record<string, string> = {
   "Tải PPTX": "Download PPTX",
   "PDF được gửi lên máy chủ. Tối đa 30 MB và 15 trang có lớp chữ. Font, hình vẽ và các lớp chồng nhau có thể thay đổi.": "The PDF is uploaded for processing. Limit: 30 MB and 15 pages with selectable text. Fonts, shapes and overlapping elements may change.",
   "PDF được gửi lên máy chủ. Tối đa 30 MB và 30 trang. Mỗi trang là một ảnh trên slide.": "The PDF is uploaded for processing. Limit: 30 MB and 30 pages. Each page becomes one slide image.",
+  "Ngang 16:9": "Landscape 16:9",
+  "Ngang 4:3": "Landscape 4:3",
   "Dọc 3:4": "Portrait 3:4",
   "Đang xử lý PDF…": "Processing PDF…",
   "Không thể xử lý PDF.": "Could not process the PDF.",
