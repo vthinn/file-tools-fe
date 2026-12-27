@@ -92,3 +92,32 @@ node tests/pdf-resource-load.mjs bytes
 node tests/pdf-resource-load.mjs abort
 CHROME_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' TEST_BASE_URL=http://localhost:3104 TEST_RESOURCE_FIXTURES=/tmp/mediakit-g7/fixtures node --test tests/pdf-resource-workspace.mjs
 ```
+
+## Cập nhật G8 · 27/12/2026
+
+FE không đổi luồng sản phẩm. Bổ sung kiểm chứng trình duyệt và API tích hợp, helper dựng fixture từ đáp án nguồn, stack QA riêng và diễn tập tắt cờ. Các cờ production vẫn mặc định tắt; không tăng giới hạn, không push/deploy. `next-env.d.ts` được lưu trước build và khôi phục đúng từng byte sau QA, nằm ngoài commit.
+
+Trên FE production `localhost:3106`, API `3206`, Redis và worker cuối, **58 ca Chrome** đạt: 10 OCR (tám PDF Việt/Anh gồm scan, mixed-page, mixed-region và font lỗi; hai PNG với `vie`/`vie+eng`), ba Word, 11 Excel `data-v1`, 21 PowerPoint ở hai chế độ/ba tỷ lệ, tám Excel `structured-v1` và năm Excel `smart-v1`. Ca OCR so TXT tải thật với đáp án nguồn NFC/whitespace và giữ nguyên ngưỡng CER 0,02/0,05; cả mười mẫu cuối có CER 0. Mixed-region có mã và tiêu đề đúng một lần. Ca từng không ổn định `mixed_pages` đã chạy qua worker OCR cuối. Các suite Office đối chiếu từng ô/kiểu/định dạng, vùng gộp, thứ tự, nguồn gốc, số ảnh/hình và khổ slide, không chỉ kiểm tra chữ ký tệp. Không tính lần test bị hủy do selector QA sai là pass; không thay đổi đáp án hoặc nới ngưỡng.
+
+Diễn tập rollback thật tạo sáu job khi cờ chất lượng/tài nguyên bật rồi pause queue, tắt các cờ trên API và resume: toàn bộ job dùng đúng marker chất lượng và snapshot đã lưu, hoàn thành và tải lại nguyên byte. PPTX ảnh không có marker smart. Sau đó sáu ca API legacy xác nhận Word/bảng có viền/PPTX native/ảnh vẫn thành công, bảng không viền và scan editable vẫn từ chối như phiên bản cũ; không trả metadata mới hoặc tệp dở. Các tool scan/editable được giữ bật trong diễn tập này để truy cập job cũ; không khẳng định tải còn mở khi chính công cụ bị tắt.
+
+`tests/pdf-release-matrix.mjs` còn kiểm tra hai job active trên hai queue, job thứ ba trả 429; phiên khác trả 404 cho status/result; PPTX sai mode trả 404; tải lại cùng job có SHA-256 trùng. Trạng thái quota giờ được điền **12 phần tử synthetic trong Redis QA**, request tiếp theo trả 429; đây là kiểm tra admission theo bộ đếm, không phải chạy 12 job. Saved expiry của mẫu hoàn thành được đặt quá khứ để status expired/result 410; kiểm chứng TTL vật lý và hủy/timeout/RAM nằm trong harness fault riêng của root, không suy ra từ ca này.
+
+Tương thích được kiểm tra có giới hạn: FE checkout **`74bc68b`** trước G7 dùng API/worker mới, ba ca Word Chrome Việt/Anh đạt; FE hiện tại dùng API image **G7** với worker Word không đổi, cùng ba ca Word đạt. Tổng sáu ca tương thích này tách riêng 58 ca chính. Không tuyên bố đã kiểm mọi phiên bản FE/BE hoặc mọi tổ hợp công cụ. Contract PDF không sửa, khác biệt media có sẵn tiếp tục giữ ngoài phạm vi.
+
+Bộ co-load chạy lại trên worker OCR cuối: 16 submission đồng thời, hai mỗi queue của sáu PDF + FFmpeg + LibreOffice, cao nhất tám active và không OOM/oom_kill. Sáu input PDF lớn đạt trần byte hiện hành, tổng 170 MB. p50/p95 tổng 3.052/29.788 ms; queue 1/14.968 ms; chạy 1.469/16.124 ms. Max tổng memory.current cùng mẫu 2.451.005.440 byte (~2,28 GiB), tổng đỉnh riêng 3.020.546.048 byte là phép đo khác; API kernel peak 443.494.400 byte. Có 91 mẫu, khoảng thực tế 79–540 ms, trung vị 358 ms; kernel peak ghi thêm đỉnh giữa mẫu. Stack Docker local 10 CPU/8.319.430.656 byte, per-container như G7; không phải SLA/VPS hoặc chứng minh không rò bộ nhớ. Harness giữ kiểm giá trị/XLSX sáu trang, nguồn và kiểu dữ liệu; video 12 giây, Office 12 trang. Không dùng job sleep thay engine thật.
+
+Bằng chứng `/tmp/mediakit-g8/{load.json,results,downloads,ocr-hashes.json}`; OCR `/downloads/ocr/report.json` có mười kết quả CER. Root độc lập ghi kết quả toàn bộ Python/Node, lỗi OCR và nguyên nhân, kiểm chứng Office mở–sửa–lưu và fault API vào BE `docs/benchmarks/pdf-quality-g8.md`. Thiếu tài liệu người dùng thực được phép dùng, Microsoft Office desktop và VPS tương đương vẫn là giới hạn phát hành; không tự bật cờ hoặc tuyên bố sẵn sàng production.
+
+Các helper QA không gửi tài liệu trước khi bấm chuyển đổi, không thêm endpoint điều khiển policy. `tests/pdf-release-stack.py` chỉ dựng container prefix `mediakit-g8-*`, dùng network/dữ liệu riêng. `tests/pdf-release-fixtures.py` dựng corpus/XLSX/PPTX và đáp án từ dữ liệu nguồn trong benchmark image; không đọc converter output để tạo kỳ vọng. Ví dụ chạy sau khi dựng stack và fixture:
+
+```sh
+BACKEND_API_ORIGIN=http://127.0.0.1:3206 npm run build
+CHROME_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' TEST_BASE_URL=http://localhost:3106 TEST_RELEASE_FIXTURES=/tmp/mediakit-g8/fixtures/xlsx/g0 node --test tests/ocr-release-workspace.mjs
+node tests/pdf-release-matrix.mjs security
+node tests/pdf-release-matrix.mjs retain-create
+# Tắt cờ quality/resource trên API QA, giữ tool scan/editable để truy cập job cũ.
+node tests/pdf-release-matrix.mjs retain-check
+node tests/pdf-release-matrix.mjs legacy
+TEST_RESOURCE_PREFIX=mediakit-g8 TEST_RESOURCE_API=http://127.0.0.1:3206 TEST_RESOURCE_DIR=/tmp/mediakit-g8 node tests/pdf-resource-load.mjs load
+```

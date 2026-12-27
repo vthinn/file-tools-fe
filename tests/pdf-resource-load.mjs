@@ -11,7 +11,7 @@ const exec = promisify(execFile);
 const base = process.env.TEST_RESOURCE_API ?? 'http://127.0.0.1:3204';
 const root = process.env.TEST_RESOURCE_DIR ?? '/tmp/mediakit-g7';
 const prefix = process.env.TEST_RESOURCE_PREFIX ?? 'mediakit-g7';
-assert.match(prefix, /^mediakit-g7(?:[-a-z0-9]*)$/);
+assert.match(prefix, /^mediakit-g[78](?:[-a-z0-9]*)$/);
 const action = process.argv[2] ?? 'load';
 const token = () => randomBytes(32).toString('hex');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
