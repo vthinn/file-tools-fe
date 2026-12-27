@@ -1,6 +1,8 @@
 import type { Locale } from './locale';
 
 const englishMessages: Record<string, string> = {
+  "Tài liệu vượt ngân sách tài nguyên. Hãy chia nhỏ tài liệu hoặc chọn ít trang hơn.": "This document exceeds the resource budget. Split the document or select fewer pages.",
+  "Không thể kiểm tra ngân sách tài nguyên.": "Unable to verify the resource budget.",
   "Mã mời không hợp lệ, đã hết hạn hoặc đã hết lượt dùng.": "The invite code is invalid, expired or has no uses left.",
   "Không thể xác minh mã mời.": "Could not verify the invite code.",
   "Video chưa sẵn sàng để tải.": "The video is not ready to download.",

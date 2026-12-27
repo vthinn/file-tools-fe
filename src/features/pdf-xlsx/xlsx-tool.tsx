@@ -10,7 +10,8 @@ import { LanguageField } from '../ocr/source-preview';
 import type { OcrLanguage } from '../ocr/contract';
 import { PdfOfficeWorkspace } from '../pdf-office/workspace';
 import { ensureJobSession } from '../job-runtime/session-client';
-import { MAX_XLSX_SOURCE_BYTES } from './contract';
+import { PDF_RESOURCE_DEFAULTS, pdfResourceText } from '../job-runtime/pdf-resources';
+import type { PdfResourceLimit } from '../job-runtime/pdf-resources';
 import type { XlsxStatus } from './contract';
 
 const labels = {
@@ -18,8 +19,9 @@ const labels = {
   failed: 'Không thể chuyển đổi.', expired: 'Tệp đã hết hạn.',
 };
 
-export default function XlsxTool({ scan = false, smartEnabled = false, structuredEnabled = false, dataEnabled = false }: { scan?: boolean; smartEnabled?: boolean; structuredEnabled?: boolean; dataEnabled?: boolean }) {
+export default function XlsxTool({ scan = false, smartEnabled = false, structuredEnabled = false, dataEnabled = false, limits }: { scan?: boolean; smartEnabled?: boolean; structuredEnabled?: boolean; dataEnabled?: boolean; limits?: PdfResourceLimit }) {
   const { m, t } = useLanguage();
+  const resource = limits ?? PDF_RESOURCE_DEFAULTS[scan ? 'scanXlsx' : 'xlsx'];
   const [language, setLanguage] = useState<OcrLanguage>('vie');
   const [pages, setPages] = useState('');
   const [file, setFile] = useState<File>();
@@ -87,7 +89,7 @@ export default function XlsxTool({ scan = false, smartEnabled = false, structure
   }
 
   return <PdfOfficeWorkspace
-    file={file} maxBytes={MAX_XLSX_SOURCE_BYTES}
+    file={file} maxBytes={resource.maxBytes}
     onFile={(next, message) => {
       setFile(next); setStatus(undefined); setError(message ?? '');
       if (!next) setPages('');
@@ -112,7 +114,7 @@ export default function XlsxTool({ scan = false, smartEnabled = false, structure
       (status.typedCells ? t(` · ${status.typedCells} ô có kiểu dữ liệu`, ` · ${status.typedCells} typed cells`) : '') +
       (status.skipped ? t(` · Bỏ qua ${status.skipped} vùng trống hoặc phức tạp`, ` · Skipped ${status.skipped} empty or complex regions`) : '') +
       (status.review ? t(` · ${status.review} ô trong sheet Cần rà soát`, ` · ${status.review} cells in the Needs review sheet`) : '') : undefined}
-    note={dataEnabled
+    note={pdfResourceText(dataEnabled
       ? scan
         ? t('PDF được gửi lên máy chủ. Tối đa 6 trang và 120 ô mỗi lượt. Bảng scan cần lưới rõ. Chỉ nối bảng qua trang và bỏ tiêu đề lặp khi đủ bằng chứng; chỉ đổi số, phần trăm và ngày khi ngữ cảnh cột rõ. Chuỗi trước khi đổi kiểu được giữ trong sheet Dữ liệu gốc, trang nguồn trong sheet Nguồn. Hãy đối chiếu kết quả OCR với bản gốc.', 'PDF files are uploaded to the server. Up to 6 pages and 120 cells per job. Scan tables need clear grids. Cross-page tables are joined and repeated headers removed only with sufficient evidence; numbers, percentages and dates are converted only with clear column context. Strings before type conversion are kept in the Dữ liệu gốc sheet, with source pages in the Nguồn sheet. Compare OCR results with the original.')
         : t('PDF được gửi lên máy chủ. Tối đa 30 trang mỗi lượt. Hỗ trợ cấu trúc ô gộp và nhiều dòng ở bảng có đường kẻ rõ; bảng không viền cần căn hàng/cột rõ, mỗi ô một dòng. Chỉ nối bảng qua trang và bỏ tiêu đề lặp khi đủ bằng chứng; chỉ đổi số, phần trăm và ngày khi ngữ cảnh cột rõ. Chuỗi trước khi đổi kiểu được giữ trong sheet Dữ liệu gốc, trang nguồn trong sheet Nguồn. Bảng chưa chắc được giữ riêng.', 'PDF files are uploaded to the server. Up to 30 pages per job. Supports merged and multiline cells in clearly ruled tables; borderless tables need clear row and column alignment and one line per cell. Cross-page tables are joined and repeated headers removed only with sufficient evidence; numbers, percentages and dates are converted only with clear column context. Strings before type conversion are kept in the Dữ liệu gốc sheet, with source pages in the Nguồn sheet. Uncertain tables remain separate.')
@@ -124,6 +126,6 @@ export default function XlsxTool({ scan = false, smartEnabled = false, structure
       ? m("PDF được gửi lên máy chủ. Tối đa 6 trang và 120 ô mỗi lượt. Hỗ trợ bảng có lưới rõ, mỗi ô một dòng.")
       : smartEnabled
         ? t('PDF được gửi lên máy chủ. Tối đa 30 trang mỗi lượt. Hỗ trợ bảng có lớp chữ, có đường kẻ hoặc căn hàng/cột rõ. Mỗi bảng nằm trên một sheet, giá trị giữ dạng văn bản. Bảng scan dùng công cụ OCR riêng; ô gộp phức tạp chưa được hỗ trợ.', 'PDF files are uploaded to the server. Up to 30 pages per job. Supports native-text tables with ruling or clear row and column alignment. Each table has its own sheet and values remain text. Use the separate OCR tool for scans; complex merged cells are not supported yet.')
-        : m("PDF được gửi lên máy chủ. Tối đa 30 trang mỗi lượt. Hỗ trợ bảng có đường kẻ và lớp chữ. Mỗi bảng nằm trên một sheet, các ô được giữ dưới dạng văn bản.")}
+        : m("PDF được gửi lên máy chủ. Tối đa 30 trang mỗi lượt. Hỗ trợ bảng có đường kẻ và lớp chữ. Mỗi bảng nằm trên một sheet, các ô được giữ dưới dạng văn bản."), resource)}
   />;
 }

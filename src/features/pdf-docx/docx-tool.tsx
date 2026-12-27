@@ -8,7 +8,8 @@ import { useLanguage } from '../../i18n/client';
 import { useEffect, useRef, useState } from 'react';
 import { PdfOfficeWorkspace } from '../pdf-office/workspace';
 import { ensureJobSession } from '../job-runtime/session-client';
-import { MAX_DOCX_SOURCE_BYTES } from './contract';
+import { PDF_RESOURCE_DEFAULTS, pdfResourceText } from '../job-runtime/pdf-resources';
+import type { PdfResourceLimit } from '../job-runtime/pdf-resources';
 import type { DocxStatus } from './contract';
 
 const labels = {
@@ -16,7 +17,7 @@ const labels = {
   failed: 'Không thể chuyển đổi.', expired: 'Tệp đã hết hạn.',
 };
 
-export default function DocxTool() {
+export default function DocxTool({ limits = PDF_RESOURCE_DEFAULTS.docx }: { limits?: PdfResourceLimit }) {
   const { m, t } = useLanguage();
   const [file, setFile] = useState<File>();
   const [status, setStatus] = useState<DocxStatus>();
@@ -81,7 +82,7 @@ export default function DocxTool() {
   }
 
   return <PdfOfficeWorkspace
-    file={file} maxBytes={MAX_DOCX_SOURCE_BYTES}
+    file={file} maxBytes={limits.maxBytes}
     onFile={(next, message) => {
       setFile(next); setStatus(undefined); setError(message ?? '');
     }}
@@ -94,6 +95,6 @@ export default function DocxTool() {
       status.fallbackPages?.length ? t(`Giữ nội dung phức tạp bằng ảnh ở trang ${status.fallbackPages.join(', ')}.`, `Preserved complex content as images on pages ${status.fallbackPages.join(', ')}.`) : '',
       status.reviewPages?.length ? t(`Cần đối chiếu bản gốc ở trang ${status.reviewPages.join(', ')}.`, `Compare pages ${status.reviewPages.join(', ')} with the original.`) : '',
     ].filter(Boolean).join(' ') : undefined}
-    note={m("PDF được gửi lên máy chủ. Tối đa 30 MB và 15 trang. Hỗ trợ tốt nhất PDF một cột và bảng có đường kẻ. Trang scan xuất chữ OCR.")}
+    note={pdfResourceText(m("PDF được gửi lên máy chủ. Tối đa 30 MB và 15 trang. Hỗ trợ tốt nhất PDF một cột và bảng có đường kẻ. Trang scan xuất chữ OCR."), limits)}
   />;
 }

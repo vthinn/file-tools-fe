@@ -69,3 +69,26 @@ Review tổng hợp độc lập đã mở–sửa–lưu 21 tệp tải cuối 
 python3 tests/pdf-pptx-smart-expected.py /tmp/mediakit-g6-artifacts
 CHROME_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' TEST_BASE_URL=http://localhost:3103 TEST_G6_FIXTURES=/tmp/mediakit-g6-artifacts node --test tests/pdf-pptx-smart-workspace.mjs
 ```
+
+## Cập nhật G7 · 27/12/2026
+
+FE lấy `pdfResources` phiên bản `resource-v1` từ capabilities, áp dụng riêng giới hạn byte/trang/ô cho OCR, Word, Excel native/scan và hai chế độ PowerPoint. Trần FE chỉ nhận giá trị nguyên dương không vượt giới hạn cũ; backend cũ, capability thiếu/sai hoặc phiên bản chưa biết đều giữ fallback cũ. Kiểm tra kích thước tệp, hướng dẫn và lỗi Việt/Anh theo cấu hình hiện tại; không thêm điều khiển tài nguyên hoặc bước duyệt. Backend vẫn quyết định giới hạn thật. Thông báo vượt ngân sách yêu cầu chia nhỏ hoặc chọn ít trang hơn được dịch Việt/Anh. Lỗi byte chấp nhận cả giới hạn MB thập phân khi backend công bố trần byte nhỏ hơn. Hai test capability/fallback/copy, typecheck và production build đạt. `next-env.d.ts` khôi phục đúng từng byte từ bản đầu nhiệm vụ, giữ ngoài commit.
+
+Chrome production tại `localhost:3104`, API `3204` kiểm tra 12 lượt thành công (sáu luồng × Việt/Anh) với trần công bố 1 MB, 2 trang, scan 24 ô. Mỗi luồng chặn tệp trên trần ở FE, nhận tệp hợp lệ, xử lý và tải kết quả. Hai ca PDF nhiều trang bị worker từ chối với thông báo ngân sách đúng ngôn ngữ, không có nút tải và result trả 409. Giao diện 390 px không tràn ngang. Tắt cờ tài nguyên thật trên API và kiểm tra lại 12 trang/giao diện (sáu luồng × Việt/Anh) xác nhận capability vắng vẫn hiển thị các trần cũ, sau đó khôi phục API QA về resource-v1 mặc định không override. Sáu ca HTTP gần/đúng/vượt byte ở cả Content-Length biết trước và chunked đều đạt; ngắt upload và chữ ký tệp sai không để source/stage/quota bị giữ, không phát hành kết quả. Bằng chứng `/tmp/mediakit-g7/{browser/report.json,byte-boundaries.json,abort.json}`.
+
+Thử tải local có 16 submission đồng thời, hai job mỗi hàng đợi OCR/Word/Excel native/Excel scan/PPTX ảnh/PPTX chỉnh sửa/video FFmpeg/Office LibreOffice, mỗi phiên riêng. Một nửa request không có Content-Length. Sáu PDF giữ nội dung nhiều trang nhưng thêm stream PDF hợp lệ để đạt đúng trần byte hiện hành: OCR 20 MB, năm luồng PDF khác 30 MB; tổng 170 MB, không tăng trần. Cả 16 thành công; cao nhất tám job active, concurrency từng worker vẫn 1. XLSX native/scan giữ đủ sáu trang nối, năm phần nối, năm tiêu đề lặp đã bỏ, 18 ô có kiểu và hàng cuối đúng. Video đầu ra đủ 12 giây; Office xuất đủ 12 trang. Marker G2–G6 giữ độc lập với policy tài nguyên mới; video/Office không bị gắn policy PDF.
+
+N=16: tổng thời gian p50 3.353 ms, p95 29.612 ms; queue p50 4 ms/p95 14.889 ms, chạy p50 1.583 ms/p95 16.356 ms. API/PDF/Office dùng cgroup 2 CPU/768 MiB; media 2 CPU/1.024 MiB, Redis 128 MiB. Docker local 10 CPU/8.319.430.656 byte RAM, không phải xác nhận năng lực VPS. Thu 88 mẫu cgroup, chu kỳ mục tiêu 250 ms nhưng thực tế 342–529 ms (trung vị 364 ms), có kernel peak và memory.events để ghi cả đỉnh giữa mẫu. Không có OOM/oom_kill. Đỉnh tổng memory.current lấy cùng mẫu 2.276.769.792 byte; tổng các đỉnh riêng lẻ 2.900.074.496 byte là phép đo khác. API đỉnh mẫu 285.200.384 byte, kernel peak 349.130.752 byte, anon peak 170.856.448 byte và file peak 93.302.784 byte; không gọi memory.current là RSS. API baseline 99.659.776 byte, sau idle 3 giây 177.455.104 byte; chưa phải số đo chứng minh RAM trở về baseline hoặc giảm bao nhiêu so với đường Buffer cũ. Artifacts `/tmp/mediakit-g7/{load.json,images.json,results}` chứa mẫu, p50/p95, CPU, policy, output và cgroup từng container.
+
+Các kiểm chứng timeout, kill nhóm tiến trình, RAM thấp, pixel, hủy OCR, stop worker và TTL do bước tổng hợp độc lập ghi trong báo cáo backend `docs/benchmarks/pdf-quality-g7.md`. Root đã đạt năm ca guard Linux và 15 tình huống API riêng, gồm snapshot qua đổi cờ, budget/ảnh 20 MP/UserUnit, worker 256 MiB không OOM, hủy OCR, stop và dọn vật lý sau TTL; không phát hành kết quả dở. Vòng hồi quy Python cuối root đạt 114/115: một ca OCR không ổn định cũng xuất hiện trên toàn bộ cây HEAD cũ, chưa rõ nguyên nhân gốc. Giữ nguyên đáp án/ngưỡng, ghi là điểm G8/trước phát hành phải đóng; không gọi toàn bộ hồi quy là xanh. Giữ cờ mới mặc định tắt, không công bố tăng trần 50 MB/50–100 trang hoặc năng lực production khi chưa đo trên cấu hình tương đương VPS.
+
+Lệnh tái lập với stack QA đã cấu hình đúng origin lúc build:
+
+```sh
+BACKEND_API_ORIGIN=http://127.0.0.1:3204 npm run build
+node --test tests/pdf-resource-limits.mjs
+node tests/pdf-resource-load.mjs load
+node tests/pdf-resource-load.mjs bytes
+node tests/pdf-resource-load.mjs abort
+CHROME_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' TEST_BASE_URL=http://localhost:3104 TEST_RESOURCE_FIXTURES=/tmp/mediakit-g7/fixtures node --test tests/pdf-resource-workspace.mjs
+```
