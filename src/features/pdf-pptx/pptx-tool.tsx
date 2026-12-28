@@ -8,16 +8,18 @@ import { useLanguage } from '../../i18n/client';
 import { useEffect, useRef, useState } from 'react';
 import { PdfOfficeWorkspace } from '../pdf-office/workspace';
 import { ensureJobSession } from '../job-runtime/session-client';
-import { isPptxLayout, MAX_PPTX_SOURCE_BYTES, PPTX_LAYOUTS } from './contract';
+import { isPptxLayout, PPTX_LAYOUTS } from './contract';
 import type { PptxLayout, PptxStatus } from './contract';
+import { PDF_RESOURCE_DEFAULTS, pdfResourceText } from '../job-runtime/pdf-resources';
+import type { PdfResourceLimits } from '../job-runtime/pdf-resources';
 
 const labels = {
   queued: 'Đang chờ xử lý…', running: 'Đang tạo slide…', ready: 'Đã tạo PowerPoint.',
   failed: 'Không thể chuyển đổi.', expired: 'Tệp đã hết hạn.',
 };
 
-export default function PptxTool({ editableEnabled, initialMode = 'image' }: { editableEnabled: boolean; initialMode?: 'image' | 'editable' }) {
-  const { m } = useLanguage();
+export default function PptxTool({ editableEnabled, initialMode = 'image', smartEnabled = false, limits = PDF_RESOURCE_DEFAULTS }: { editableEnabled: boolean; initialMode?: 'image' | 'editable'; smartEnabled?: boolean; limits?: PdfResourceLimits }) {
+  const { m, t } = useLanguage();
   const [mode, setMode] = useState<'image' | 'editable'>(editableEnabled ? initialMode : 'image');
   const [file, setFile] = useState<File>();
   const [layout, setLayout] = useState<PptxLayout>('wide');
@@ -25,6 +27,7 @@ export default function PptxTool({ editableEnabled, initialMode = 'image' }: { e
   const [busy, setBusy] = useState('');
   const [error, setError] = useState<Issue>('');
   const token = useRef('');
+  const resource = limits[mode === 'editable' ? 'pptxEditable' : 'pptxImage'];
   const pending = status?.state === 'queued' || status?.state === 'running';
   const expiresAt = status?.expiresAt;
   const ready = status?.state === 'ready';
@@ -83,7 +86,7 @@ export default function PptxTool({ editableEnabled, initialMode = 'image' }: { e
   }
 
   return <PdfOfficeWorkspace
-    file={file} maxBytes={MAX_PPTX_SOURCE_BYTES}
+    file={file} maxBytes={resource.maxBytes}
     onFile={(next, message) => {
       setFile(next); setStatus(undefined); setError(message ?? '');
     }}
@@ -106,9 +109,16 @@ export default function PptxTool({ editableEnabled, initialMode = 'image' }: { e
       </label>
     </div>}
     action={m("Tạo PowerPoint")} submit={submit} downloadLabel={m("Tải PPTX")} download={download}
-    summary={ready ? `${status.slides} slide` : undefined}
-    note={mode === 'editable'
-      ? m("PDF được gửi lên máy chủ. Tối đa 30 MB và 15 trang có lớp chữ. Font, hình vẽ và các lớp chồng nhau có thể thay đổi.")
-      : m("PDF được gửi lên máy chủ. Tối đa 30 MB và 30 trang. Mỗi trang là một ảnh trên slide.")}
+    summary={ready ? t(`${status.slides} slide`, `${status.slides} slides`) +
+      (status.editableSlides ? t(` · ${status.editableSlides} slide có đối tượng chỉnh sửa được`, ` · ${status.editableSlides} slides with editable objects`) : '') +
+      (status.editableTables ? t(` · ${status.editableTables} bảng chỉnh sửa được`, ` · ${status.editableTables} editable tables`) : '') +
+      (status.editableShapes ? t(` · ${status.editableShapes} hình vẽ chỉnh sửa được`, ` · ${status.editableShapes} editable shapes`) : '') +
+      (status.fallbackPages ? t(` · ${status.fallbackPages} trang giữ bằng ảnh`, ` · ${status.fallbackPages} pages preserved as images`) : '') +
+      (status.fallbackRegions ? t(` · ${status.fallbackRegions} vùng giữ bằng ảnh`, ` · ${status.fallbackRegions} regions preserved as images`) : '') : undefined}
+    note={pdfResourceText(mode === 'editable'
+      ? smartEnabled
+        ? t('PDF được gửi lên máy chủ. Tối đa 30 MB và 15 trang. Chữ, bảng và hình đơn giản đủ tin cậy được dựng thành đối tượng chỉnh sửa được; vùng phức tạp hoặc trang chưa chắc giữ bằng ảnh. Font và bố cục có thể thay đổi; hãy đối chiếu với PDF gốc.', 'PDF files are uploaded to the server. Up to 30 MB and 15 pages. Reliable text, tables and simple shapes become editable objects; complex regions or uncertain pages are preserved as images. Fonts and layout may change; compare with the original PDF.')
+        : m("PDF được gửi lên máy chủ. Tối đa 30 MB và 15 trang có lớp chữ. Font, hình vẽ và các lớp chồng nhau có thể thay đổi.")
+      : m("PDF được gửi lên máy chủ. Tối đa 30 MB và 30 trang. Mỗi trang là một ảnh trên slide."), resource)}
   />;
 }

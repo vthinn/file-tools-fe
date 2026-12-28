@@ -9,10 +9,12 @@ import { useEffect, useRef, useState } from 'react';
 import { ToolWorkspace } from '../../components/tool-workspace';
 import { LanguageField, SourcePreview } from './source-preview';
 import { ensureJobSession } from '../job-runtime/session-client';
-import { MAX_OCR_BYTES, OCR_NAMES } from './contract';
+import { OCR_NAMES } from './contract';
 import type { OcrLanguage, OcrStatus } from './contract';
+import { PDF_RESOURCE_DEFAULTS, pdfResourceText } from '../job-runtime/pdf-resources';
+import type { PdfResourceLimit } from '../job-runtime/pdf-resources';
 
-export default function OcrTool() {
+export default function OcrTool({ limits = PDF_RESOURCE_DEFAULTS.ocr }: { limits?: PdfResourceLimit }) {
   const { m, t } = useLanguage();
   const [file, setFile] = useState<File>();
   const [language, setLanguage] = useState<OcrLanguage>('vie');
@@ -96,9 +98,9 @@ export default function OcrTool() {
   function choose(files: File[]) {
     setStatus(undefined);
     const next = files[0];
-    if (files.length !== 1 || !next || !/\.(jpe?g|png|pdf)$/i.test(next.name) || !next.size || next.size > MAX_OCR_BYTES) {
+    if (files.length !== 1 || !next || !/\.(jpe?g|png|pdf)$/i.test(next.name) || !next.size || next.size > limits.maxBytes) {
       setFile(undefined);
-      setError('Chọn một ảnh JPG/PNG hoặc PDF tối đa 20 MB.');
+      setError(t(`Chọn một ảnh JPG/PNG hoặc PDF tối đa ${limits.maxBytes / 1_000_000} MB.`, `Choose one JPG/PNG image or PDF up to ${limits.maxBytes / 1_000_000} MB.`));
       return;
     }
     setFile(next);
@@ -107,7 +109,7 @@ export default function OcrTool() {
 
   return <ToolWorkspace
     dropzone={{ accept: '.jpg,.jpeg,.png,.pdf', inputLabel: m("Tệp OCR"), pasteImages: true,
-      files: file ? [file.name] : [], hint: m("Kéo thả một ảnh JPG/PNG hoặc một PDF, tối đa 20 MB."),
+      files: file ? [file.name] : [], hint: pdfResourceText(m("Kéo thả một ảnh JPG/PNG hoặc một PDF, tối đa 20 MB."), limits),
       onFiles: choose, disabled: locked }}
     preview={file && <SourcePreview file={file} page={pdf ? '1' : undefined} />}
     settings={<LanguageField value={language} disabled={locked} onChange={value => {
@@ -124,12 +126,16 @@ export default function OcrTool() {
       summary: [
         status.textPages?.length ? t(`Giữ lớp chữ gốc ở trang ${status.textPages.join(', ')}.`, `Kept original text on pages ${status.textPages.join(', ')}.`) : '',
         status.emptyPages?.length ? t(`Chưa nhận dạng được chữ ở trang ${status.emptyPages.join(', ')}.`, `Could not recognize text on pages ${status.emptyPages.join(', ')}.`) : '',
+        status.ocrPages?.length ? t(`Đã OCR trang ${status.ocrPages.join(', ')}.`, `OCR was used on pages ${status.ocrPages.join(', ')}.`) : '',
+        status.regionPages?.length ? t(`Đã hợp nhất chữ OCR theo vùng ở trang ${status.regionPages.join(', ')}.`, `Merged region OCR text on pages ${status.regionPages.join(', ')}.`) : '',
+        status.deferredPages?.length ? t(`Giữ bản gốc ở trang hỗn hợp ${status.deferredPages.join(', ')}.`, `Kept the original mixed-content pages ${status.deferredPages.join(', ')}.`) : '',
+        status.reviewPages?.length ? t(`Cần đối chiếu bản gốc ở trang ${status.reviewPages.join(', ')}.`, `Compare pages ${status.reviewPages.join(', ')} with the original.`) : '',
       ].filter(Boolean).join(' '),
       downloadLabel: m("Tải TXT"), onDownload: () => void download('txt'),
       nextAction: pdf ? { label: m("Tải PDF tìm kiếm"), onClick: () => void download('pdf') } : undefined,
       onReset: () => { setFile(undefined); setStatus(undefined); setError(''); },
     } : undefined}
     error={error}
-    note={m("Tệp chỉ được gửi lên máy chủ khi bấm Nhận dạng. Tối đa 16 MP mỗi ảnh hoặc 15 trang PDF.")}
+    note={pdfResourceText(m("Tệp chỉ được gửi lên máy chủ khi bấm Nhận dạng. Tối đa 16 MP mỗi ảnh hoặc 15 trang PDF."), limits)}
   />;
 }

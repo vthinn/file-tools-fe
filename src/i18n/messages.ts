@@ -1,6 +1,8 @@
 import type { Locale } from './locale';
 
 const englishMessages: Record<string, string> = {
+  "Tài liệu vượt ngân sách tài nguyên. Hãy chia nhỏ tài liệu hoặc chọn ít trang hơn.": "This document exceeds the resource budget. Split the document or select fewer pages.",
+  "Không thể kiểm tra ngân sách tài nguyên.": "Unable to verify the resource budget.",
   "Mã mời không hợp lệ, đã hết hạn hoặc đã hết lượt dùng.": "The invite code is invalid, expired or has no uses left.",
   "Không thể xác minh mã mời.": "Could not verify the invite code.",
   "Video chưa sẵn sàng để tải.": "The video is not ready to download.",
@@ -193,6 +195,8 @@ const englishMessages: Record<string, string> = {
   "Tải PPTX": "Download PPTX",
   "PDF được gửi lên máy chủ. Tối đa 30 MB và 15 trang có lớp chữ. Font, hình vẽ và các lớp chồng nhau có thể thay đổi.": "The PDF is uploaded for processing. Limit: 30 MB and 15 pages with selectable text. Fonts, shapes and overlapping elements may change.",
   "PDF được gửi lên máy chủ. Tối đa 30 MB và 30 trang. Mỗi trang là một ảnh trên slide.": "The PDF is uploaded for processing. Limit: 30 MB and 30 pages. Each page becomes one slide image.",
+  "Ngang 16:9": "Landscape 16:9",
+  "Ngang 4:3": "Landscape 4:3",
   "Dọc 3:4": "Portrait 3:4",
   "Đang xử lý PDF…": "Processing PDF…",
   "Không thể xử lý PDF.": "Could not process the PDF.",

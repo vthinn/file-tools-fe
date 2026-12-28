@@ -1,14 +1,16 @@
 import { ToolHeading, toolMetadata } from '../../components/tool-heading';
 import { connection } from 'next/server';
-import { backendRequest } from '../../features/job-runtime/backend';
+import { backendRequest, pdfResourceLimits } from '../../features/job-runtime/backend';
 import PptxTool from '../../features/pdf-pptx/pptx-tool';
 
-async function editableEnabled() {
+async function pptxCapabilities() {
   try {
     const response = await backendRequest('/api/capabilities');
-    return response.ok && (await response.json()).editablePptx === true;
+    if (!response.ok) return { editable: false, smart: false };
+    const capabilities = await response.json();
+    return { editable: capabilities.editablePptx === true, smart: capabilities.editablePptx === true && capabilities.pptxSmart === true };
   } catch {
-    return false;
+    return { editable: false, smart: false };
   }
 }
 
@@ -19,10 +21,10 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 
 export default async function PdfToPptxPage({ searchParams }: { searchParams: Promise<{ mode?: string }> }) {
   await connection();
-  const [{ mode }, enabled] = await Promise.all([searchParams, editableEnabled()]);
+  const [{ mode }, capabilities, limits] = await Promise.all([searchParams, pptxCapabilities(), pdfResourceLimits()]);
   const initialMode = mode === 'editable' ? 'editable' : 'image';
   return <>
     <ToolHeading href={mode === 'editable' ? '/pdf-to-pptx?mode=editable' : '/pdf-to-pptx'} title={'PDF sang PowerPoint'} description={'Chuyển từng trang PDF thành một slide theo khổ bạn chọn.'} />
-    <PptxTool key={initialMode} editableEnabled={enabled} initialMode={initialMode} />
+    <PptxTool key={initialMode} editableEnabled={capabilities.editable} smartEnabled={capabilities.smart} initialMode={initialMode} limits={limits} />
   </>;
 }

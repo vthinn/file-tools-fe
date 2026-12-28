@@ -94,7 +94,8 @@ export function translateIssue(locale: Locale, issue: Issue): string {
   if (code === 'QUOTA_HOURLY_LIMIT' && limit) {
     return locale === 'vi' ? `Phiên này đã dùng ${limit} lượt gửi trong một giờ.` : `This session has reached its limit of ${limit} uploads per hour.`;
   }
-  const limitMB = numericParam(errorParams, 'limitMB');
+  const publishedMB = errorParams?.limitMB;
+  const limitMB = typeof publishedMB === 'number' && Number.isFinite(publishedMB) && publishedMB > 0 && publishedMB <= Number.MAX_SAFE_INTEGER ? publishedMB : null;
   if ((code === 'FILE_TOO_LARGE' || code === 'VIDEO_TOO_LARGE') && limitMB) {
     return locale === 'vi' ? `Tệp vượt giới hạn ${limitMB} MB.` : `The file exceeds the ${limitMB} MB limit.`;
   }
